@@ -2,6 +2,10 @@
 
 A web app that helps small Indian shops lose less money on expired stock and missed supplier returns.
 
+**Live demo:** https://shelfsafe-5iwu.onrender.com
+
+It runs on a free plan that sleeps when nobody uses it, so the first visit can take up to 2 minutes to load.
+
 ## What it does
 
 Many suppliers take back unsold stock, but only if it is returned a set number of days before it expires. A small shop
