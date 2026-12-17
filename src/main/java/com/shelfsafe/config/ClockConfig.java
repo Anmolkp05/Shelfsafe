@@ -9,7 +9,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class ClockConfig {
 
-	public static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+	public static final String INDIA_ZONE = "Asia/Kolkata";
+
+	public static final ZoneId INDIA = ZoneId.of(INDIA_ZONE);
 
 	/** "Today" always means today in India, wherever the server runs. Tests replace this with a fixed clock. */
 	@Bean

@@ -69,13 +69,21 @@ public class StockBatch {
 		refreshFlags(today);
 	}
 
-	/** Works out the three flags again. A batch with nothing left on the shelf needs no warning. */
-	public void refreshFlags(LocalDate today) {
+	/**
+	 * Works out the three flags again. A batch with nothing left on the shelf needs no warning.
+	 * Returns true if any flag changed.
+	 */
+	public boolean refreshFlags(LocalDate today) {
 		boolean inStock = quantity > 0 && !isDisposed();
 		Integer window = supplier.getReturnWindowDays();
-		nearExpiry = inStock && BatchDateRules.isNearExpiry(expiryDate, today);
-		returnDue = inStock && BatchDateRules.isReturnDue(expiryDate, window, today);
-		returnMissed = inStock && BatchDateRules.isReturnMissed(expiryDate, window, today);
+		boolean near = inStock && BatchDateRules.isNearExpiry(expiryDate, today);
+		boolean due = inStock && BatchDateRules.isReturnDue(expiryDate, window, today);
+		boolean missed = inStock && BatchDateRules.isReturnMissed(expiryDate, window, today);
+		boolean changed = near != nearExpiry || due != returnDue || missed != returnMissed;
+		nearExpiry = near;
+		returnDue = due;
+		returnMissed = missed;
+		return changed;
 	}
 
 	/** Quantity and cost stay as they are, because the loss must still be counted. */
