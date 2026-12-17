@@ -9,7 +9,7 @@ import com.shelfsafe.dto.BatchView;
 import com.shelfsafe.dto.SupplierView;
 import com.shelfsafe.entity.BatchStatus;
 import com.shelfsafe.security.LoggedInUser;
-import com.shelfsafe.service.InvalidBatchException;
+import com.shelfsafe.service.RuleBrokenException;
 import com.shelfsafe.service.StockBatchService;
 import com.shelfsafe.service.SupplierService;
 import jakarta.validation.Valid;
@@ -68,8 +68,8 @@ public class StockBatchController {
 				redirect.addFlashAttribute("message", "Batch added.");
 				return "redirect:/batches";
 			}
-			catch (InvalidBatchException ex) {
-				addError(errors, ex);
+			catch (RuleBrokenException ex) {
+				FormErrors.add(errors, ex);
 			}
 		}
 		return formPage(user, null, model);
@@ -95,8 +95,8 @@ public class StockBatchController {
 				redirect.addFlashAttribute("message", "Batch saved.");
 				return "redirect:/batches";
 			}
-			catch (InvalidBatchException ex) {
-				addError(errors, ex);
+			catch (RuleBrokenException ex) {
+				FormErrors.add(errors, ex);
 			}
 		}
 		return formPage(user, batch, model);
@@ -108,18 +108,23 @@ public class StockBatchController {
 			batchService.dispose(user.getShopId(), id);
 			redirect.addFlashAttribute("message", "Batch marked as disposed.");
 		}
-		catch (InvalidBatchException ex) {
+		catch (RuleBrokenException ex) {
 			redirect.addFlashAttribute("error", ex.getMessage());
 		}
 		return "redirect:/batches";
 	}
 
-	/** Offers active suppliers, plus the batch's own supplier even if it is inactive. */
+	/**
+	 * Offers active suppliers, plus the batch's own supplier even if it is inactive.
+	 * A batch with a claim offers only its own supplier.
+	 */
 	private String formPage(LoggedInUser user, BatchView batch, Model model) {
 		Long currentSupplierId = batch == null ? null : batch.supplierId();
+		boolean claimed = batch != null && batchService.hasClaim(user.getShopId(), batch.id());
 		List<SupplierView> choices = supplierService.list(user.getShopId()).stream()
-				.filter(supplier -> supplier.active() || Objects.equals(supplier.id(), currentSupplierId))
+				.filter(supplier -> (supplier.active() && !claimed) || Objects.equals(supplier.id(), currentSupplierId))
 				.toList();
+		model.addAttribute("claimed", claimed);
 		model.addAttribute("suppliers", choices);
 		model.addAttribute("batch", batch);
 		return "batches/form";
@@ -130,15 +135,6 @@ public class StockBatchController {
 		LocalDate date = form.expiryDate();
 		if (date != null && (date.getYear() < 2000 || date.getYear() > 2100)) {
 			errors.rejectValue("expiryDate", "year", "Check the year of the expiry date");
-		}
-	}
-
-	private static void addError(BindingResult errors, InvalidBatchException ex) {
-		if (ex.getField() == null) {
-			errors.reject("batch", ex.getMessage());
-		}
-		else {
-			errors.rejectValue(ex.getField(), "batch", ex.getMessage());
 		}
 	}
 

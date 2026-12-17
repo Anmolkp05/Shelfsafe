@@ -86,6 +86,27 @@ public class StockBatch {
 		return changed;
 	}
 
+	/** For a new return claim. The caller has already checked that enough is left. */
+	public void takeFromShelf(int claimed, LocalDate today) {
+		if (claimed > quantity) {
+			throw new IllegalArgumentException("Batch " + id + " does not have enough stock");
+		}
+		quantity -= claimed;
+		refreshFlags(today);
+	}
+
+	/** For a rejected claim. A disposed batch stays disposed, because disposedOn does not change. */
+	public void putBackOnShelf(int rejected, LocalDate today) {
+		quantity += rejected;
+		refreshFlags(today);
+	}
+
+	/** True while stock is left and the return deadline has not passed. */
+	public boolean isClaimable(LocalDate today) {
+		LocalDate deadline = returnDeadline();
+		return !isDisposed() && quantity > 0 && deadline != null && !today.isAfter(deadline);
+	}
+
 	/** Quantity and cost stay as they are, because the loss must still be counted. */
 	public void dispose(LocalDate today) {
 		this.disposedOn = today;

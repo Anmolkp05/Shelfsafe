@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Claim return', ~{::main})}">
+<body>
+<main class="container py-5" style="max-width: 32rem">
+	<h1 class="h3 mb-3">Claim return</h1>
+	<dl class="row">
+		<dt class="col-5">Product</dt><dd class="col-7" th:text="${batch.productName}"></dd>
+		<dt class="col-5">Supplier</dt><dd class="col-7" th:text="${batch.supplierName}"></dd>
+		<dt class="col-5">On the shelf</dt><dd class="col-7" th:text="${batch.quantity}"></dd>
+		<dt class="col-5">Cost each</dt><dd class="col-7" th:text="${batch.unitCostText()}"></dd>
+		<dt class="col-5">Return by</dt><dd class="col-7" th:text="${#temporals.format(batch.returnDeadline, 'dd MMM yyyy')}"></dd>
+	</dl>
+	<form method="post" th:object="${form}" th:action="@{/batches/{id}/claims(id=${batch.id})}">
+		<div class="alert alert-danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+		<div class="mb-3">
+			<label class="form-label" for="quantity">Quantity to return</label>
+			<input class="form-control" type="number" th:field="*{quantity}" th:errorclass="is-invalid"
+				min="1" th:max="${batch.quantity}" step="1" required>
+			<div class="invalid-feedback" th:errors="*{quantity}"></div>
+			<div class="form-text">After this, the batch's supplier, expiry date and cost can no longer change.</div>
+		</div>
+		<div class="mb-3">
+			<label class="form-label" for="note">Note (optional)</label>
+			<input class="form-control" type="text" th:field="*{note}" th:errorclass="is-invalid" maxlength="255">
+			<div class="invalid-feedback" th:errors="*{note}"></div>
+		</div>
+		<button class="btn btn-success" type="submit">Create claim</button>
+		<a class="btn btn-link" th:href="@{/batches}">Cancel</a>
+	</form>
+</main>
+</body>
+</html>

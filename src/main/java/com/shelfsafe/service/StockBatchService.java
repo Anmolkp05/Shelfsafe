@@ -10,6 +10,7 @@ import com.shelfsafe.dto.BatchView;
 import com.shelfsafe.entity.BatchStatus;
 import com.shelfsafe.entity.StockBatch;
 import com.shelfsafe.entity.Supplier;
+import com.shelfsafe.repository.ReturnClaimRepository;
 import com.shelfsafe.repository.StockBatchRepository;
 import com.shelfsafe.repository.SupplierRepository;
 import org.springframework.stereotype.Service;
@@ -23,11 +24,15 @@ public class StockBatchService {
 
 	private final SupplierRepository suppliers;
 
+	private final ReturnClaimRepository claims;
+
 	private final Clock clock;
 
-	public StockBatchService(StockBatchRepository batches, SupplierRepository suppliers, Clock clock) {
+	public StockBatchService(StockBatchRepository batches, SupplierRepository suppliers,
+			ReturnClaimRepository claims, Clock clock) {
 		this.batches = batches;
 		this.suppliers = suppliers;
+		this.claims = claims;
 		this.clock = clock;
 	}
 
@@ -44,13 +49,22 @@ public class StockBatchService {
 	/** For the edit page. A disposed batch can no longer be edited, so it counts as not found. */
 	@Transactional(readOnly = true)
 	public BatchView getForEdit(Long shopId, Long batchId) {
-		return BatchView.of(findForEdit(shopId, batchId), LocalDate.now(clock));
+		StockBatch batch = batches.findByIdAndShopId(batchId, shopId)
+				.filter(found -> !found.isDisposed())
+				.orElseThrow(NotFoundException::new);
+		return BatchView.of(batch, LocalDate.now(clock));
+	}
+
+	/** Once a batch has a claim, even a settled one, its supplier, expiry date and cost are locked. */
+	@Transactional(readOnly = true)
+	public boolean hasClaim(Long shopId, Long batchId) {
+		return claims.existsByBatchIdAndShopId(batchId, shopId);
 	}
 
 	@Transactional
 	public void create(Long shopId, BatchForm form) {
 		if (form.quantity() < 1) {
-			throw new InvalidBatchException("quantity", "A new batch needs a quantity of at least 1");
+			throw new RuleBrokenException("quantity", "A new batch needs a quantity of at least 1");
 		}
 		StockBatch batch = new StockBatch(shopId);
 		apply(form, batch, findActiveSupplier(shopId, form.supplierId()));
@@ -59,13 +73,19 @@ public class StockBatchService {
 
 	@Transactional
 	public void update(Long shopId, Long batchId, BatchForm form) {
-		StockBatch batch = findForEdit(shopId, batchId);
+		StockBatch batch = findForUpdate(shopId, batchId);
+		if (batch.isDisposed()) {
+			throw new NotFoundException();
+		}
 		if (!Objects.equals(form.version(), batch.getVersion())) {
-			throw new InvalidBatchException(null,
+			throw new RuleBrokenException(null,
 					"This batch changed after you opened it. Open it again from the stock list and redo your change.");
 		}
 		if (batch.isExpired(LocalDate.now(clock)) && form.quantity() != batch.getQuantity()) {
-			throw new InvalidBatchException("quantity", "Quantity is locked after the expiry date");
+			throw new RuleBrokenException("quantity", "Quantity is locked after the expiry date");
+		}
+		if (hasClaim(shopId, batchId)) {
+			checkClaimedDetailsUnchanged(form, batch);
 		}
 		// A batch may keep its supplier even if that supplier is now inactive.
 		boolean sameSupplier = batch.getSupplier().getId().equals(form.supplierId());
@@ -75,12 +95,12 @@ public class StockBatchService {
 	@Transactional
 	public void dispose(Long shopId, Long batchId) {
 		LocalDate today = LocalDate.now(clock);
-		StockBatch batch = find(shopId, batchId);
+		StockBatch batch = findForUpdate(shopId, batchId);
 		if (batch.isDisposed()) {
-			throw new InvalidBatchException(null, "This batch is already marked as disposed.");
+			throw new RuleBrokenException(null, "This batch is already marked as disposed.");
 		}
 		if (!batch.isExpired(today)) {
-			throw new InvalidBatchException(null, "Only expired stock can be marked as disposed.");
+			throw new RuleBrokenException(null, "Only expired stock can be marked as disposed.");
 		}
 		batch.dispose(today);
 	}
@@ -94,20 +114,25 @@ public class StockBatchService {
 	private Supplier findActiveSupplier(Long shopId, Long supplierId) {
 		return suppliers.findByIdAndShopId(supplierId, shopId)
 				.filter(Supplier::isActive)
-				.orElseThrow(() -> new InvalidBatchException("supplierId", "Choose an active supplier from the list"));
+				.orElseThrow(() -> new RuleBrokenException("supplierId", "Choose an active supplier from the list"));
 	}
 
-	private StockBatch findForEdit(Long shopId, Long batchId) {
-		StockBatch batch = find(shopId, batchId);
-		if (batch.isDisposed()) {
-			throw new NotFoundException();
+	private static void checkClaimedDetailsUnchanged(BatchForm form, StockBatch batch) {
+		String message = "Locked, because this batch has a return claim";
+		if (!batch.getSupplier().getId().equals(form.supplierId())) {
+			throw new RuleBrokenException("supplierId", message);
 		}
-		return batch;
+		if (!batch.getExpiryDate().equals(form.expiryDate())) {
+			throw new RuleBrokenException("expiryDate", message);
+		}
+		if (batch.getUnitCost().compareTo(form.unitCost()) != 0) {
+			throw new RuleBrokenException("unitCost", message);
+		}
 	}
 
-	/** The only way this class loads one batch: the ID and the shop must both match. */
-	private StockBatch find(Long shopId, Long batchId) {
-		return batches.findByIdAndShopId(batchId, shopId).orElseThrow(NotFoundException::new);
+	/** Loads a batch to change it: the ID and the shop must both match, and the row is locked. */
+	private StockBatch findForUpdate(Long shopId, Long batchId) {
+		return batches.findForUpdate(batchId, shopId).orElseThrow(NotFoundException::new);
 	}
 
 }

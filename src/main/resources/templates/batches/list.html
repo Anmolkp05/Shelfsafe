@@ -58,6 +58,8 @@
 					<td><span class="badge me-1" th:each="item : ${batch.statuses}" th:classappend="${item.badgeClass}" th:text="${item.label}"></span></td>
 					<td>
 						<div class="d-flex gap-2 justify-content-end" th:unless="${batch.disposed}">
+							<a class="btn btn-sm btn-outline-primary text-nowrap" th:if="${batch.claimable}"
+								th:href="@{/batches/{id}/claims/new(id=${batch.id})}">Claim return</a>
 							<a class="btn btn-sm btn-outline-secondary" th:href="@{/batches/{id}/edit(id=${batch.id})}">Edit</a>
 							<form method="post" th:if="${batch.expired}" th:action="@{/batches/{id}/dispose(id=${batch.id})}"
 								onsubmit="return confirm('Mark this batch as disposed? This cannot be undone.')">

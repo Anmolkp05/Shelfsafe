@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Optional;
 
 import com.shelfsafe.entity.StockBatch;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -25,6 +27,12 @@ public interface StockBatchRepository extends Repository<StockBatch, Long> {
 	@EntityGraph(attributePaths = "supplier")
 	Optional<StockBatch> findByIdAndShopId(Long id, Long shopId);
 
+	/** Locks the batch's row until the change is saved. Anyone else who wants to change it waits. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select b from StockBatch b where b.id = :id and b.shopId = :shopId")
+	Optional<StockBatch> findForUpdate(Long id, Long shopId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	List<StockBatch> findByShopIdAndSupplierIdAndDisposedOnIsNull(Long shopId, Long supplierId);
 
 	StockBatch save(StockBatch batch);

@@ -10,13 +10,13 @@ import com.shelfsafe.entity.StockBatch;
 /** What the pages may show about a batch. */
 public record BatchView(Long id, String productName, Long supplierId, String supplierName, int quantity,
 		BigDecimal unitCost, BigDecimal totalCost, LocalDate expiryDate, LocalDate returnDeadline,
-		List<BatchStatus> statuses, boolean expired, boolean disposed, Long version) {
+		List<BatchStatus> statuses, boolean expired, boolean disposed, boolean claimable, Long version) {
 
 	public static BatchView of(StockBatch batch, LocalDate today) {
 		return new BatchView(batch.getId(), batch.getProductName(), batch.getSupplier().getId(),
 				batch.getSupplier().getName(), batch.getQuantity(), batch.getUnitCost(), batch.totalCost(),
 				batch.getExpiryDate(), batch.returnDeadline(), batch.statuses(today), batch.isExpired(today),
-				batch.isDisposed(), batch.getVersion());
+				batch.isDisposed(), batch.isClaimable(today), batch.getVersion());
 	}
 
 	public String unitCostText() {
