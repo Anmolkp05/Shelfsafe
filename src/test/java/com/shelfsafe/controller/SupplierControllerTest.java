@@ -14,56 +14,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Map;
 
-import com.shelfsafe.dto.RegistrationForm;
-import com.shelfsafe.security.LoggedInUser;
-import com.shelfsafe.security.LoginUserService;
-import com.shelfsafe.service.RegistrationService;
-import com.shelfsafe.support.TestDatabase;
+import com.shelfsafe.support.TwoShopTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Two real shops in shelfsafe_test: Asha is logged in, and Ravi owns the other shop. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class SupplierControllerTest {
+class SupplierControllerTest extends TwoShopTest {
 
 	private static final long MISSING_ID = 999_999_999L;
-
-	@Autowired
-	MockMvc mvc;
-
-	@Autowired
-	JdbcTemplate jdbc;
-
-	@Autowired
-	RegistrationService registrationService;
-
-	@Autowired
-	LoginUserService loginUserService;
-
-	LoggedInUser asha;
-
-	LoggedInUser ravi;
 
 	long ashaSupplier;
 
 	long raviSupplier;
 
 	@BeforeEach
-	void createTwoShops() {
-		TestDatabase.clear(jdbc);
-		asha = registerShop("Asha Stores", "asha@shop.in");
-		ravi = registerShop("Ravi Mart", "ravi@shop.in");
-		ashaSupplier = insertSupplier(asha, "Asha Dairy");
-		raviSupplier = insertSupplier(ravi, "Ravi Biscuits");
+	void createSuppliers() {
+		ashaSupplier = insertSupplier(asha, "Asha Dairy", 30);
+		raviSupplier = insertSupplier(ravi, "Ravi Biscuits", 30);
 	}
 
 	// ---- One shop cannot reach another shop's suppliers ----
@@ -228,18 +197,6 @@ class SupplierControllerTest {
 				.andExpect(status().isForbidden());
 
 		assertThat(supplierRow(ashaSupplier)).containsEntry("active", true);
-	}
-
-	private LoggedInUser registerShop(String shopName, String email) {
-		registrationService.register(
-				new RegistrationForm(shopName, "", "Owner", email, "test-pass-123", "test-pass-123"));
-		return (LoggedInUser) loginUserService.loadUserByUsername(email);
-	}
-
-	private long insertSupplier(LoggedInUser owner, String name) {
-		jdbc.update("INSERT INTO suppliers (shop_id, name, return_window_days) VALUES (?, ?, 30)",
-				owner.getShopId(), name);
-		return jdbc.queryForObject("SELECT id FROM suppliers WHERE name = ?", Long.class, name);
 	}
 
 	private Map<String, Object> supplierRow(long id) {

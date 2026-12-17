@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+	th:replace="~{layout :: layout(${batch == null ? 'Add batch' : 'Edit batch'}, ~{::main})}">
+<body>
+<main class="container py-5" style="max-width: 32rem">
+	<h1 class="h3 mb-3" th:text="${batch == null ? 'Add batch' : 'Edit batch'}">Batch</h1>
+	<div class="alert alert-warning" th:if="${batch == null and #lists.isEmpty(suppliers)}">
+		You need an active supplier first. <a th:href="@{/suppliers/new}">Add a supplier</a>
+	</div>
+	<form method="post" th:object="${form}"
+		th:action="${batch == null} ? @{/batches} : @{/batches/{id}(id=${batch?.id})}">
+		<div class="alert alert-danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+		<input type="hidden" th:field="*{version}">
+		<div class="mb-3">
+			<label class="form-label" for="productName">Product</label>
+			<input class="form-control" type="text" th:field="*{productName}" th:errorclass="is-invalid" maxlength="100" required>
+			<div class="invalid-feedback" th:errors="*{productName}"></div>
+		</div>
+		<div class="mb-3">
+			<label class="form-label" for="supplierId">Supplier</label>
+			<select class="form-select" th:field="*{supplierId}" th:errorclass="is-invalid" required>
+				<option value="">Choose a supplier</option>
+				<option th:each="supplier : ${suppliers}" th:value="${supplier.id}"
+					th:text="${supplier.active ? supplier.name : supplier.name + ' (inactive)'}"></option>
+			</select>
+			<div class="invalid-feedback" th:errors="*{supplierId}"></div>
+		</div>
+		<div class="mb-3">
+			<label class="form-label" for="quantity">Quantity on the shelf now</label>
+			<input class="form-control" type="number" th:field="*{quantity}" th:errorclass="is-invalid"
+				min="0" max="1000000" step="1" required th:readonly="${batch != null and batch.expired}">
+			<div class="invalid-feedback" th:errors="*{quantity}"></div>
+			<div class="form-text" th:if="${batch != null and batch.expired}">Locked, because this batch has expired.</div>
+		</div>
+		<div class="mb-3">
+			<label class="form-label" for="unitCost">Cost of one item (₹)</label>
+			<input class="form-control" type="number" th:field="*{unitCost}" th:errorclass="is-invalid" min="0.01" step="0.01" required>
+			<div class="invalid-feedback" th:errors="*{unitCost}"></div>
+		</div>
+		<div class="mb-3">
+			<label class="form-label" for="expiryDate">Expiry date</label>
+			<input class="form-control" type="date" th:field="*{expiryDate}" th:errorclass="is-invalid" required>
+			<div class="invalid-feedback" th:errors="*{expiryDate}"></div>
+		</div>
+		<button class="btn btn-success" type="submit">Save</button>
+		<a class="btn btn-link" th:href="@{/batches}">Cancel</a>
+	</form>
+</main>
+</body>
+</html>

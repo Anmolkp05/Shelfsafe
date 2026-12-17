@@ -1,0 +1,156 @@
+package com.shelfsafe.entity;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+@Entity
+@Table(name = "stock_batches")
+public class StockBatch {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	/** Set once when the batch is created. A batch can never move to another shop. */
+	@Column(updatable = false)
+	private Long shopId;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "supplier_id")
+	private Supplier supplier;
+
+	private String productName;
+
+	private int quantity;
+
+	private BigDecimal unitCost;
+
+	private LocalDate expiryDate;
+
+	private boolean nearExpiry;
+
+	private boolean returnDue;
+
+	private boolean returnMissed;
+
+	private LocalDate disposedOn;
+
+	/** Goes up by one on every change, so an old browser tab cannot overwrite newer data. */
+	@Version
+	private Long version;
+
+	protected StockBatch() {
+	}
+
+	public StockBatch(Long shopId) {
+		this.shopId = shopId;
+	}
+
+	public void update(Supplier supplier, String productName, int quantity, BigDecimal unitCost,
+			LocalDate expiryDate, LocalDate today) {
+		this.supplier = supplier;
+		this.productName = productName;
+		this.quantity = quantity;
+		this.unitCost = unitCost;
+		this.expiryDate = expiryDate;
+		refreshFlags(today);
+	}
+
+	/** Works out the three flags again. A batch with nothing left on the shelf needs no warning. */
+	public void refreshFlags(LocalDate today) {
+		boolean inStock = quantity > 0 && !isDisposed();
+		Integer window = supplier.getReturnWindowDays();
+		nearExpiry = inStock && BatchDateRules.isNearExpiry(expiryDate, today);
+		returnDue = inStock && BatchDateRules.isReturnDue(expiryDate, window, today);
+		returnMissed = inStock && BatchDateRules.isReturnMissed(expiryDate, window, today);
+	}
+
+	/** Quantity and cost stay as they are, because the loss must still be counted. */
+	public void dispose(LocalDate today) {
+		this.disposedOn = today;
+		refreshFlags(today);
+	}
+
+	/** A batch can need two warnings at once, for example "Return due" and "Near expiry". */
+	public List<BatchStatus> statuses(LocalDate today) {
+		if (isDisposed()) {
+			return List.of(BatchStatus.DISPOSED);
+		}
+		if (isExpired(today)) {
+			return List.of(BatchStatus.EXPIRED);
+		}
+		List<BatchStatus> statuses = new ArrayList<>();
+		if (returnDue) {
+			statuses.add(BatchStatus.RETURN_DUE);
+		}
+		if (returnMissed) {
+			statuses.add(BatchStatus.RETURN_MISSED);
+		}
+		if (nearExpiry) {
+			statuses.add(BatchStatus.NEAR_EXPIRY);
+		}
+		return statuses.isEmpty() ? List.of(BatchStatus.OK) : statuses;
+	}
+
+	public boolean isExpired(LocalDate today) {
+		return BatchDateRules.isExpired(expiryDate, today);
+	}
+
+	public boolean isDisposed() {
+		return disposedOn != null;
+	}
+
+	public LocalDate returnDeadline() {
+		return BatchDateRules.returnDeadline(expiryDate, supplier.getReturnWindowDays());
+	}
+
+	public BigDecimal totalCost() {
+		return unitCost.multiply(BigDecimal.valueOf(quantity));
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public Long getShopId() {
+		return shopId;
+	}
+
+	public Supplier getSupplier() {
+		return supplier;
+	}
+
+	public String getProductName() {
+		return productName;
+	}
+
+	public int getQuantity() {
+		return quantity;
+	}
+
+	public BigDecimal getUnitCost() {
+		return unitCost;
+	}
+
+	public LocalDate getExpiryDate() {
+		return expiryDate;
+	}
+
+	public Long getVersion() {
+		return version;
+	}
+
+}

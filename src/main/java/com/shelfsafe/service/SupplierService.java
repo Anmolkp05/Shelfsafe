@@ -1,10 +1,13 @@
 package com.shelfsafe.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 
 import com.shelfsafe.dto.SupplierForm;
 import com.shelfsafe.dto.SupplierView;
 import com.shelfsafe.entity.Supplier;
+import com.shelfsafe.repository.StockBatchRepository;
 import com.shelfsafe.repository.SupplierRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,8 +18,14 @@ public class SupplierService {
 
 	private final SupplierRepository suppliers;
 
-	public SupplierService(SupplierRepository suppliers) {
+	private final StockBatchRepository batches;
+
+	private final Clock clock;
+
+	public SupplierService(SupplierRepository suppliers, StockBatchRepository batches, Clock clock) {
 		this.suppliers = suppliers;
+		this.batches = batches;
+		this.clock = clock;
 	}
 
 	@Transactional(readOnly = true)
@@ -34,9 +43,13 @@ public class SupplierService {
 		suppliers.save(new Supplier(shopId, form.name().strip(), emptyToNull(form.phone()), form.returnWindowDays()));
 	}
 
+	/** A new return window moves the return deadlines, so this supplier's batches get fresh flags too. */
 	@Transactional
 	public void update(Long shopId, Long supplierId, SupplierForm form) {
 		find(shopId, supplierId).update(form.name().strip(), emptyToNull(form.phone()), form.returnWindowDays());
+		LocalDate today = LocalDate.now(clock);
+		batches.findByShopIdAndSupplierIdAndDisposedOnIsNull(shopId, supplierId)
+				.forEach(batch -> batch.refreshFlags(today));
 	}
 
 	@Transactional

@@ -9,6 +9,7 @@ public final class TestDatabase {
 	}
 
 	public static void clear(JdbcTemplate jdbc) {
+		jdbc.update("DELETE FROM stock_batches");
 		jdbc.update("DELETE FROM suppliers");
 		jdbc.update("DELETE FROM users");
 		jdbc.update("DELETE FROM shops");
