@@ -60,6 +60,12 @@
 			<artifactId>webjars-locator-lite</artifactId>
 		</dependency>
 
+		<!-- Only for TiDBDialect, which the prod profile uses. -->
+		<dependency>
+			<groupId>org.hibernate.orm</groupId>
+			<artifactId>hibernate-community-dialects</artifactId>
+			<scope>runtime</scope>
+		</dependency>
 		<dependency>
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>

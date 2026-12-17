@@ -22,7 +22,7 @@ public class SecurityConfig {
 		http.authorizeHttpRequests(requests -> requests
 				// Lets Spring render a template or the error page after the first check.
 				.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-				.requestMatchers("/", "/register", "/login", "/webjars/**").permitAll()
+				.requestMatchers("/", "/register", "/login", "/health", "/webjars/**").permitAll()
 				.anyRequest().authenticated());
 		http.formLogin(login -> login
 				.loginPage("/login")

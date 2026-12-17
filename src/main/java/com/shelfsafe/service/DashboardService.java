@@ -14,6 +14,7 @@ import com.shelfsafe.entity.StockBatch;
 import com.shelfsafe.repository.ReturnClaimRepository;
 import com.shelfsafe.repository.StockBatchRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -31,8 +32,8 @@ public class DashboardService {
 		this.clock = clock;
 	}
 
-	/** One transaction, so every number comes from the same moment. */
-	@Transactional(readOnly = true)
+	/** One transaction that sees the same data throughout, so every number comes from the same moment. */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public DashboardView get(Long shopId) {
 		LocalDate today = LocalDate.now(clock);
 		List<StockBatch> onShelf = batches.findOnShelf(shopId);

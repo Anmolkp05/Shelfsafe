@@ -1,0 +1,6 @@
+# Nothing goes into the image build except what is listed here, so secrets and local files cannot slip in.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src/main
