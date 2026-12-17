@@ -4,8 +4,11 @@ import java.nio.charset.StandardCharsets;
 
 import com.shelfsafe.dto.RegistrationForm;
 import com.shelfsafe.security.LoggedInUser;
+import com.shelfsafe.security.LoginAttempts;
+import com.shelfsafe.security.LoginStatus;
 import com.shelfsafe.service.EmailAlreadyRegisteredException;
 import com.shelfsafe.service.RegistrationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -14,6 +17,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.SessionAttribute;
 
 /** Shows the login and register pages. Spring Security itself handles POST /login and POST /logout. */
 @Controller
@@ -24,13 +28,24 @@ public class AuthController {
 
 	private final RegistrationService registrationService;
 
-	public AuthController(RegistrationService registrationService) {
+	private final LoginAttempts loginAttempts;
+
+	public AuthController(RegistrationService registrationService, LoginAttempts loginAttempts) {
 		this.registrationService = registrationService;
+		this.loginAttempts = loginAttempts;
 	}
 
+	/** Works out the time left each time the page opens, so refreshing cannot change it. */
 	@GetMapping("/login")
-	String login(@AuthenticationPrincipal LoggedInUser user) {
-		return user == null ? "login" : "redirect:/dashboard";
+	String login(@AuthenticationPrincipal LoggedInUser user,
+			@SessionAttribute(name = "loginEmail", required = false) String lastEmail, HttpServletRequest request,
+			Model model) {
+		if (user != null) {
+			return "redirect:/dashboard";
+		}
+		model.addAttribute("attempts", lastEmail == null ? LoginStatus.NONE
+				: loginAttempts.status(lastEmail, request.getRemoteAddr()));
+		return "login";
 	}
 
 	@GetMapping("/register")

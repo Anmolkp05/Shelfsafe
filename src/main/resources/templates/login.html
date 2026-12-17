@@ -1,25 +1,36 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Log in', ~{::main})}">
 <body>
-<main class="container form-page">
+<main class="container form-page" th:with="failed=${param.error != null}, blocked=${failed and attempts.blocked()}">
 	<h1 class="rise">Log in</h1>
 	<div class="alert alert-success" role="status" th:if="${param.registered}">Your shop is registered. Please log in.</div>
 	<div class="alert alert-success" role="status" th:if="${param.logout}">You have logged out.</div>
-	<div class="alert alert-danger" role="alert" th:if="${param.error}">Wrong email or password.</div>
+	<th:block th:if="${failed}" th:with="waitIsOver=${attempts.waitIsOver()}">
+		<div class="alert alert-danger" role="alert" th:unless="${blocked or waitIsOver}">Wrong email or password.
+			<strong th:if="${attempts.triesLeftText() != null}" th:text="${attempts.triesLeftText()}"></strong></div>
+		<!--/* Not an alert, because a screen reader would then read it out again every second. */-->
+		<div class="alert alert-danger" id="login-wait" th:if="${blocked}" th:attr="data-seconds=${attempts.secondsLeft()}">Too many wrong attempts. Try again in <strong role="timer" aria-live="off" th:text="${attempts.waitText()}"></strong></div>
+		<!--/* Hidden, but read out with the email box, which has the focus when the page opens. */-->
+		<p id="login-wait-in-words" hidden th:if="${blocked}" th:text="|Too many wrong attempts. Try again in ${attempts.waitInWords()}.|"></p>
+		<div class="alert alert-success" id="login-ready" role="status" th:if="${blocked or waitIsOver}" th:text="${waitIsOver} ? 'You can try again now.'"></div>
+	</th:block>
 	<section class="panel rise" style="--i: 1">
 		<form th:action="@{/login}" method="post">
 			<div>
 				<label class="form-label" for="email">Email</label>
-				<input class="form-control" type="email" id="email" name="email" autocomplete="username" required autofocus>
+				<input class="form-control" type="email" id="email" name="email" autocomplete="username" required autofocus
+					th:attr="aria-describedby=${blocked ? 'login-wait-in-words' : null}">
 			</div>
 			<div>
 				<label class="form-label" for="password">Password</label>
 				<input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
 			</div>
-			<button class="btn btn-success btn-lg w-100" type="submit">Log in</button>
+			<!--/* autocomplete="off" stops Firefox from keeping the button disabled after a refresh. */-->
+			<button class="btn btn-success btn-lg w-100" type="submit" id="login-button" autocomplete="off">Log in</button>
 		</form>
 	</section>
 	<p class="after">New to ShelfSafe? <a th:href="@{/register}">Register your shop</a></p>
+	<script th:if="${blocked}" th:src="@{/webjars/shelfsafe/login-wait.js}"></script>
 </main>
 </body>
 </html>

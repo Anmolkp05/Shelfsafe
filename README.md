@@ -13,6 +13,8 @@ ShelfSafe keeps track of the dates, shows what needs attention first, and adds u
 ## Features
 
 - **Shop accounts:** register a shop and log in. Each shop sees only its own data.
+- **Login limit:** 5 wrong attempts for the same email and IP address mean a 30-second wait. Every 5 more double the
+  wait, up to 15 minutes. The login page shows the tries left and counts down the wait.
 - **Suppliers:** each has a return window in days before expiry, or takes no returns. Suppliers can be deactivated and
   reactivated.
 - **Stock batches:** product, supplier, quantity, cost and expiry date, with filters by product, supplier and status.
@@ -49,7 +51,7 @@ The return deadline is the expiry date minus the supplier's return window.
 - Java 25, Spring Boot 4.1.3, Maven wrapper
 - Spring MVC, Spring Security, Spring Data JPA, Bean Validation
 - MySQL 8.0, with Flyway for database changes
-- Thymeleaf, Bootstrap 5.3, plain CSS and two small plain JavaScript files
+- Thymeleaf, Bootstrap 5.3, plain CSS and three small plain JavaScript files
 - The Figtree font, stored in the project under the SIL Open Font License
 - JUnit, Mockito, AssertJ and Spring's MockMvc for tests
 
@@ -106,13 +108,20 @@ claims made at the same moment, and dashboard totals worked out by hand.
 - **Dates and money:** `LocalDate` for dates and `BigDecimal` for money. "Today" is always today in India, and tests use
   a fixed clock.
 - **Safe daily job:** running it twice gives the same result, and one failing batch does not stop the others.
+- **Login limit:** an attempt is counted before the password is checked, so guesses sent at the same moment cannot get
+  past it. The server decides the time left, so refreshing the page cannot shorten the wait. The messages are the same
+  whether or not the email is registered.
 - **Passwords:** user passwords are hashed with BCrypt. The database password is read from an environment variable and is
   not stored in the code.
 
 ## Known limits
 
 - Each shop has one login. There is no password reset or email check.
-- Login attempts are not limited, and HTTPS is not set up. Fix both before putting the app on the internet.
+- HTTPS is not set up. Fix this before putting the app on the internet.
+- The login limit counts each email and IP address together, so someone who keeps changing their IP address gets more
+  attempts. Behind a proxy, every visitor can look like one IP address, and the app would need extra settings.
+- The login limit is kept in memory. A successful login, an hour with no wrong attempts, or restarting the app clears
+  it. It remembers at most 10,000 pairs. When that is full, the oldest one is forgotten.
 - Sales are not recorded. You lower the quantity yourself as items sell.
 - There are no email, SMS or WhatsApp reminders. You have to open the app to see warnings.
 - The 30-day and 7-day warning periods are the same for every shop.

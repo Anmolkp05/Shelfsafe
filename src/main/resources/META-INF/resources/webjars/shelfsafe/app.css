@@ -124,12 +124,14 @@ p { text-wrap: pretty; }
 
 .form-control, .form-select { background-color: var(--surface); border-color: var(--control-line); border-radius: 10px; }
 .form-label { font-weight: 600; }
+.btn:disabled { border-color: var(--control-line); background: var(--surface-alt); color: var(--muted); box-shadow: none; opacity: 1; }
 .alert { border: 1px solid; border-radius: 14px; font-weight: 550; }
 .alert-success { border-color: var(--green); background: var(--green-soft); color: var(--green); }
 .alert-danger { border-color: var(--red); background: var(--red-soft); color: var(--red); }
 .alert-warning { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); }
 .alert-info { border-color: var(--control-line); background: var(--brand-soft); color: var(--brand-dark); }
 .form-control.is-invalid, .form-select.is-invalid { border-color: var(--red); }
+[role=timer] { font-variant-numeric: tabular-nums; }
 .invalid-feedback { color: var(--red); font-weight: 600; }
 
 /* Status words. The words carry the meaning, the colour only helps. */
@@ -236,6 +238,7 @@ p { text-wrap: pretty; }
 .form-page h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.1rem); line-height: 1.15; }
 .form-page .intro { margin: 6px 0 0; color: var(--muted); }
 .form-page .alert { margin: 0; }
+.form-page .alert:empty { position: absolute; padding: 0; border: 0; } /* waits for its message */
 .form-page .alert a { color: inherit; font-weight: 650; }
 .form-page .panel { padding: 28px; }
 .form-page form { display: grid; gap: 20px; }

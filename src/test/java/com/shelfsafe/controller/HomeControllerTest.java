@@ -16,6 +16,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -25,6 +27,10 @@ class HomeControllerTest {
 
 	@Autowired
 	MockMvc mvc;
+
+	/** SecurityConfig needs one, but these tests never log in. */
+	@MockitoBean
+	AuthenticationFailureHandler loginFailureHandler;
 
 	@Test
 	void homePageIsPublicAndUsesTheLayout() throws Exception {

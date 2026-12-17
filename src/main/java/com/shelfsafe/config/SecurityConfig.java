@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 @Configuration
 public class SecurityConfig {
@@ -16,7 +17,8 @@ public class SecurityConfig {
 	 * CSRF protection is on because Spring Security enables it unless we turn it off.
 	 */
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationFailureHandler loginFailureHandler)
+			throws Exception {
 		http.authorizeHttpRequests(requests -> requests
 				// Lets Spring render a template or the error page after the first check.
 				.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
@@ -26,8 +28,7 @@ public class SecurityConfig {
 				.loginPage("/login")
 				.usernameParameter("email")
 				.defaultSuccessUrl("/dashboard")
-				// Same address for a wrong email and a wrong password.
-				.failureUrl("/login?error"));
+				.failureHandler(loginFailureHandler));
 		http.logout(logout -> logout.logoutSuccessUrl("/login?logout"));
 		return http.build();
 	}

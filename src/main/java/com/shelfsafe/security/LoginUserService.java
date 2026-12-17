@@ -19,7 +19,10 @@ public class LoginUserService implements UserDetailsService {
 
 	@Override
 	public UserDetails loadUserByUsername(String email) {
-		return users.findByEmail(User.normalizeEmail(email))
+		String normalized = User.normalizeEmail(email);
+		return users.findByEmail(normalized)
+				// MySQL also matches "äsha@shop.in" to "asha@shop.in". Each spelling would get its own login attempts.
+				.filter(user -> user.getEmail().equals(normalized))
 				.map(LoggedInUser::new)
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
 	}
