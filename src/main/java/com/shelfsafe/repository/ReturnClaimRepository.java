@@ -41,6 +41,8 @@ public interface ReturnClaimRepository extends Repository<ReturnClaim, Long> {
 	@Query("select sum(c.receivedAmount) from ReturnClaim c where c.shopId = :shopId")
 	Optional<BigDecimal> sumReceived(Long shopId);
 
+	long countByShopIdAndStatus(Long shopId, ClaimStatus status);
+
 	boolean existsByBatchIdAndShopId(Long batchId, Long shopId);
 
 	ReturnClaim save(ReturnClaim claim);

@@ -2,9 +2,9 @@ package com.shelfsafe.entity;
 
 public enum ClaimStatus {
 
-	PENDING("Pending", "text-bg-warning"),
-	PAID("Paid", "text-bg-success"),
-	REJECTED("Rejected", "text-bg-danger");
+	PENDING("Pending", "status-pending"),
+	PAID("Paid", "status-paid"),
+	REJECTED("Rejected", "status-rejected");
 
 	private final String label;
 

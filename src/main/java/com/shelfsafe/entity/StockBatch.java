@@ -123,6 +123,9 @@ public class StockBatch {
 		if (isDisposed()) {
 			return List.of(BatchStatus.DISPOSED);
 		}
+		if (quantity == 0) {
+			return List.of(BatchStatus.NONE_LEFT);
+		}
 		if (isExpired(today)) {
 			return List.of(BatchStatus.EXPIRED);
 		}
@@ -137,6 +140,14 @@ public class StockBatch {
 			statuses.add(BatchStatus.NEAR_EXPIRY);
 		}
 		return statuses.isEmpty() ? List.of(BatchStatus.OK) : statuses;
+	}
+
+	/**
+	 * Stock on the shelf that has expired or has a warning. Expiry is checked by date, so it is right even
+	 * before the daily job has run.
+	 */
+	public boolean needsAction(LocalDate today) {
+		return !isDisposed() && quantity > 0 && (isExpired(today) || nearExpiry || returnDue || returnMissed);
 	}
 
 	public boolean isExpired(LocalDate today) {

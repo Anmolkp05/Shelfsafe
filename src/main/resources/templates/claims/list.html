@@ -1,12 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Return claims', ~{::main})}">
 <body>
-<main class="container py-5">
-	<h1 class="h3 mb-3">Return claims</h1>
+<main class="container page">
+	<div class="page-head rise">
+		<div>
+			<h1>Return claims</h1>
+			<p>Stock you sent back, and what your suppliers paid.</p>
+		</div>
+	</div>
 	<div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
 	<div class="alert alert-danger" role="alert" th:if="${error}" th:text="${error}"></div>
-	<form class="row g-2 mb-3" method="get" th:action="@{/claims}" data-auto-filter autocomplete="off">
-		<div class="col-sm-4">
+	<form class="panel filter-panel one rise" style="--i: 1" method="get" th:action="@{/claims}" data-auto-filter autocomplete="off">
+		<div>
 			<label class="form-label" for="status">Status</label>
 			<select class="form-select" id="status" name="status">
 				<option value="">All claims</option>
@@ -14,47 +19,47 @@
 					th:selected="${choice == status}"></option>
 			</select>
 		</div>
-		<div class="col-sm-auto d-flex align-items-end">
-			<noscript><button class="btn btn-outline-success" type="submit">Filter</button></noscript>
-		</div>
+		<noscript><button class="btn btn-outline-success" type="submit">Filter</button></noscript>
 	</form>
-	<p th:if="${#lists.isEmpty(claims)}">No claims found. To make one, choose "Claim return" next to a batch in
-		<a th:href="@{/batches}">Stock</a>.</p>
-	<div class="table-responsive" th:unless="${#lists.isEmpty(claims)}">
-		<table class="table align-middle">
+	<section class="panel rise" style="--i: 2" th:if="${#lists.isEmpty(claims)}">
+		<h2 class="h5">No claims found</h2>
+		<p class="mb-0">To make one, choose "Claim return" next to a batch in <a th:href="@{/batches}">Stock</a>.</p>
+	</section>
+	<section class="panel table-panel rise" style="--i: 2" aria-label="Claims list" th:unless="${#lists.isEmpty(claims)}">
+		<table class="data-table">
 			<thead>
 				<tr>
-					<th>Claimed on</th><th>Product</th><th>Supplier</th><th class="text-end">Quantity</th>
-					<th class="text-end">Claimed</th><th class="text-end">Received</th><th>Status</th><th>Settled on</th>
+					<th>Product</th><th class="num">Quantity</th><th class="num">Claimed</th><th class="num">Received</th>
+					<th class="date">Claimed on</th><th class="date">Settled on</th><th>Status</th>
 					<th><span class="visually-hidden">Actions</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				<tr th:each="claim : ${claims}">
-					<td class="text-nowrap" th:text="${#temporals.format(claim.claimDate, 'dd MMM yyyy')}"></td>
-					<td>
-						<span th:text="${claim.productName}"></span>
-						<div class="small text-body-secondary" th:if="${claim.note}" th:text="${claim.note}"></div>
+					<td class="item">
+						<span class="product" th:text="${claim.productName}"></span>
+						<span class="sub" th:text="${claim.supplierName}"></span>
+						<span class="sub" th:if="${claim.note}" th:text="|Note: ${claim.note}|"></span>
 					</td>
-					<td th:text="${claim.supplierName}"></td>
-					<td class="text-end" th:text="${claim.quantity}"></td>
-					<td class="text-end" th:text="${claim.claimAmountText()}"></td>
-					<td class="text-end" th:text="${claim.receivedAmountText()}"></td>
-					<td><span class="badge" th:classappend="${claim.status.badgeClass}" th:text="${claim.status.label}"></span></td>
-					<td class="text-nowrap" th:text="${claim.settledDate == null ? '-' : #temporals.format(claim.settledDate, 'dd MMM yyyy')}"></td>
-					<td>
-						<div class="d-flex gap-2 justify-content-end" th:if="${claim.pending()}">
-							<a class="btn btn-sm btn-outline-success text-nowrap" th:href="@{/claims/{id}/pay(id=${claim.id})}">Mark as paid</a>
+					<td class="num" data-label="Quantity" th:text="${claim.quantity}"></td>
+					<td class="num total" data-label="Claimed" th:text="${claim.claimAmountText()}"></td>
+					<td class="num total" data-label="Received" th:text="${claim.receivedAmountText()}"></td>
+					<td class="date" data-label="Claimed on" th:text="${#temporals.format(claim.claimDate, 'dd MMM yyyy')}"></td>
+					<td class="date" data-label="Settled on" th:text="${claim.settledDate == null ? '-' : #temporals.format(claim.settledDate, 'dd MMM yyyy')}"></td>
+					<td class="status"><span class="badge" th:classappend="${claim.status.badgeClass}" th:text="${claim.status.label}"></span></td>
+					<td class="do">
+						<div class="row-actions" th:if="${claim.pending()}">
+							<a class="btn btn-sm btn-success" th:href="@{/claims/{id}/pay(id=${claim.id})}">Mark as paid<span class="visually-hidden" th:text="|: ${claim.productName}|"></span></a>
 							<form method="post" th:action="@{/claims/{id}/reject(id=${claim.id})}"
 								onsubmit="return confirm('Reject this claim? The stock goes back to its batch. This cannot be undone.')">
-								<button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+								<button class="btn btn-sm btn-outline-danger" type="submit">Reject<span class="visually-hidden" th:text="| claim for ${claim.productName}|"></span></button>
 							</form>
 						</div>
 					</td>
 				</tr>
 			</tbody>
 		</table>
-	</div>
+	</section>
 	<script th:src="@{/js/auto-filter.js}"></script>
 </main>
 </body>

@@ -1,8 +1,11 @@
 package com.shelfsafe.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -72,7 +75,7 @@ class DashboardControllerTest extends TwoShopTest {
 		add(asha, ashaSupplier, "Butter", 10, "50", 12);
 
 		assertTotals(asha, "₹500.00", "₹0.00", "₹0.00");
-		assertThat(page(asha)).contains(">Return due<", ">Near expiry<").containsOnlyOnce("<td>Butter</td>");
+		assertThat(needsAction(page(asha))).contains(">Return due · Near expiry<").containsOnlyOnce(">Butter</span>");
 	}
 
 	@Test
@@ -118,7 +121,7 @@ class DashboardControllerTest extends TwoShopTest {
 	}
 
 	@Test
-	void urgentListShowsNearestDeadlineFirstWithTheRightLink() throws Exception {
+	void needsActionShowsNearestDeadlineFirstWithTheRightLink() throws Exception {
 		long tomorrow = add(asha, ashaSupplier, "Return by tomorrow", 1, "10", 11);
 		long fiveDays = add(asha, ashaSupplier, "Expires in five days", 1, "10", 5); // return missed
 		long today = add(asha, ashaSupplier, "Return by today", 1, "10", 10);
@@ -126,14 +129,104 @@ class DashboardControllerTest extends TwoShopTest {
 		add(asha, ashaSupplier, "Fine", 1, "10", 90);
 		add(asha, ashaSupplier, "Expired", 1, "10", -1);
 
-		String page = page(asha);
+		String page = needsAction(page(asha));
 
 		assertThat(page).containsSubsequence(
-				"Return today", "Return by today", "/batches/" + today + "/claims/new",
-				"Return by tomorrow", "<td>Return by tomorrow</td>", "/batches/" + tomorrow + "/claims/new",
-				"Sell within 5 days", "Expires in five days", "/batches/" + fiveDays + "/edit",
-				"Return within 18 days", "Near expiry only", "/batches/" + notDueYet + "/claims/new");
-		assertThat(page).doesNotContain("<td>Fine</td>", "<td>Expired</td>");
+				">Return by today</span>", "Last day", "Return by 1 Jan", "/batches/" + today + "/claims/new",
+				">Return by tomorrow</span>", "1 day left", "Return by 2 Jan", "/batches/" + tomorrow + "/claims/new",
+				">Expires in five days</span>", "5 days left", "Expires 6 Jan", "/batches/" + fiveDays + "/edit",
+				">Near expiry only</span>", "18 days left", "Return by 19 Jan", "/batches/" + notDueYet + "/claims/new");
+		assertThat(page).contains("5 batches").doesNotContain(">Fine</span>");
+		assertThat(page).containsSubsequence(">Expired</span>", "Expired yesterday", ">Return by today</span>");
+	}
+
+	@Test
+	void expiredStockNeedsActionOldestFirstUntilItIsDisposed() throws Exception {
+		long milk = add(asha, ashaSupplier, "Milk", 10, "20", -1);
+		long curd = add(asha, ashaSupplier, "Curd", 5, "30", -7);
+		assertThat(page(asha)).contains("2 batches").containsSubsequence(
+				">Curd</span>", "Expired 7 days ago", "/batches/" + curd + "/dispose", "Mark as disposed",
+				">Milk</span>", "Expired yesterday", "/batches/" + milk + "/dispose", "Mark as disposed");
+
+		mvc.perform(post("/batches/{id}/dispose", curd).param("from", "dashboard").with(user(asha)).with(csrf()))
+				.andExpect(redirectedUrl("/dashboard"))
+				.andExpect(flash().attribute("message", "Batch marked as disposed."));
+
+		assertThat(page(asha)).contains("1 batch<", ">Milk</span>").doesNotContain(">Curd</span>");
+		assertTotals(asha, "₹0.00", "₹0.00", "₹350.00"); // 10 x 20 + 5 x 30, the same as before
+	}
+
+	@Test
+	void stockExpiringTodayCannotBeDisposedYet() throws Exception {
+		long bread = add(asha, ashaSupplier, "Bread", 8, "25", 0);
+
+		assertThat(page(asha)).contains("Expires 1 Jan", "/batches/" + bread + "/edit").doesNotContain("Mark as disposed");
+	}
+
+	@Test
+	void expiredBatchWithNothingOnTheShelfNeedsNoAction() throws Exception {
+		long batch = add(asha, ashaSupplier, "Butter", 4, "50", 12);
+		claim(asha, batch, 4);
+		jdbc.update("UPDATE stock_batches SET expiry_date = ? WHERE id = ?", TODAY.minusDays(1), batch);
+		assertThat(page(asha)).contains("Nothing needs your attention today.").doesNotContain(">Butter</span>");
+
+		claimService.reject(asha.getShopId(), lastClaim()); // back on the shelf, and now expired
+
+		assertThat(page(asha)).contains("1 batch<", ">Butter</span>", "Mark as disposed");
+	}
+
+	@Test
+	void anotherShopsExpiredStockIsNotShownAndCannotBeDisposed() throws Exception {
+		long cake = add(ravi, raviSupplier, "Cake", 1, "77", -1);
+		add(asha, ashaSupplier, "Fine", 1, "10", 90);
+
+		assertThat(page(asha)).contains("Nothing needs your attention today.").doesNotContain("Cake");
+		mvc.perform(post("/batches/{id}/dispose", cake).param("from", "dashboard").with(user(asha)).with(csrf()))
+				.andExpect(status().isNotFound());
+		assertThat(page(ravi)).contains(">Cake</span>", "Mark as disposed");
+	}
+
+	@Test
+	void disposeReturnsToAnotherPageOnlyWhenItIsTheDashboard() throws Exception {
+		long milk = add(asha, ashaSupplier, "Milk", 10, "20", -1);
+
+		mvc.perform(post("/batches/{id}/dispose", milk).param("from", "https://example.com").with(user(asha))
+				.with(csrf())).andExpect(redirectedUrl("/batches"));
+	}
+
+	@Test
+	void topBarMarksOnlyTheCurrentPage() throws Exception {
+		assertThat(page(asha)).containsOnlyOnce("aria-current=\"page\"")
+				.contains("<a href=\"/dashboard\" aria-current=\"page\">");
+		String newBatch = mvc.perform(get("/batches/new").with(user(asha))).andReturn().getResponse().getContentAsString();
+		assertThat(newBatch).containsOnlyOnce("aria-current=\"page\"")
+				.contains("<a href=\"/batches\" aria-current=\"page\">");
+	}
+
+	@Test
+	void atRiskCardCountsOnlyOwnPendingClaims() throws Exception {
+		long cake = add(ravi, raviSupplier, "Cake", 10, "1000", 12);
+		claim(ravi, cake, 1);
+		long butter = add(asha, ashaSupplier, "Butter", 10, "50", 12);
+		assertThat(page(asha)).contains("id=\"pending-claims\">0 pending claims<");
+
+		claim(asha, butter, 1);
+		assertThat(page(asha)).contains("id=\"pending-claims\">1 pending claim<");
+
+		claim(asha, butter, 2);
+		assertThat(page(asha)).contains("id=\"pending-claims\">2 pending claims<");
+
+		claimService.reject(asha.getShopId(), lastClaim()); // a settled claim no longer counts
+		assertThat(page(asha)).contains("id=\"pending-claims\">1 pending claim<");
+	}
+
+	@Test
+	void disposeLabelIsRedOnlyWhenThereIsSomethingToDispose() throws Exception {
+		add(asha, ashaSupplier, "Fine", 1, "10", 90);
+		assertThat(page(asha)).contains("<span class=\"badge tone-neutral\">Nothing to dispose</span>");
+
+		add(asha, ashaSupplier, "Milk", 1, "10", -1);
+		assertThat(page(asha)).contains("<span class=\"badge tone-red\">1 to dispose</span>");
 	}
 
 	@Test
@@ -141,7 +234,7 @@ class DashboardControllerTest extends TwoShopTest {
 		add(ravi, raviSupplier, "Cake", 10, "1000", 12);
 
 		assertThat(page(asha)).contains("No stock yet", "/suppliers/new", "/batches/new")
-				.doesNotContain("At risk", "Urgent stock");
+				.doesNotContain("₹ at risk", "30-day timeline", "Needs action");
 	}
 
 	@Test
@@ -191,6 +284,11 @@ class DashboardControllerTest extends TwoShopTest {
 	private void assertTotals(LoggedInUser owner, String atRisk, String recovered, String lost) throws Exception {
 		assertThat(page(owner)).contains("id=\"at-risk\">" + atRisk + "<", "id=\"recovered\">" + recovered + "<",
 				"id=\"lost\">" + lost + "<");
+	}
+
+	/** Only the "Needs action" part, because the timeline above it shows the same products. */
+	private static String needsAction(String page) {
+		return page.substring(page.indexOf("id=\"needs-action\""));
 	}
 
 	private String page(LoggedInUser owner) throws Exception {

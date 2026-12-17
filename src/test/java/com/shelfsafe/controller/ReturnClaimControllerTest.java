@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** The supplier's return window is 10 days, and every batch starts with 10 items at ₹45.50 each. */
 class ReturnClaimControllerTest extends TwoShopTest {
@@ -72,6 +73,35 @@ class ReturnClaimControllerTest extends TwoShopTest {
 
 		assertThat(batchRow(batch)).containsEntry("quantity", 0)
 				.containsEntry("return_due", false).containsEntry("near_expiry", false);
+	}
+
+	@Test
+	void fullyClaimedStockStaysOffTheShelfWhileTheClaimIsPending() throws Exception {
+		long batch = addBatch(asha, ashaSupplier, 12);
+		Object versionBeforeClaim = batchRow(batch).get("version");
+		claim(asha, batch, "10");
+
+		// Saving from an edit page that was opened before the claim must not bring the 10 back.
+		mvc.perform(editRequest(batch, ashaSupplier, "10", "45.50", TODAY.plusDays(12), versionBeforeClaim))
+				.andExpect(content().string(containsString("This batch changed after you opened it")));
+		// Neither must a change to the supplier, which refreshes all of its batches.
+		mvc.perform(post("/suppliers/{id}", ashaSupplier).with(user(asha)).with(csrf())
+				.param("name", "Asha Dairy").param("phone", "").param("returnWindowDays", "5"));
+
+		assertThat(batchRow(batch)).containsEntry("quantity", 0);
+		assertThat(claimRow(onlyClaim())).containsEntry("status", "PENDING");
+	}
+
+	/** Allowed on purpose, because only the shop knows what is really on its shelf. The claim does not change. */
+	@Test
+	void quantityCanStillBeCorrectedByHandAfterAClaim() throws Exception {
+		long batch = addBatch(asha, ashaSupplier, 12);
+		claim(asha, batch, "10");
+
+		edit(batch, ashaSupplier, "10", "45.50", TODAY.plusDays(12)).andExpect(redirectedUrl("/batches"));
+
+		assertThat(batchRow(batch)).containsEntry("quantity", 10);
+		assertThat(claimRow(onlyClaim())).containsEntry("quantity", 10).containsEntry("status", "PENDING");
 	}
 
 	/** The deadline is 10 days before expiry. */
@@ -344,7 +374,7 @@ class ReturnClaimControllerTest extends TwoShopTest {
 			String page = mvc.perform(get("/claims").param("status", expected.getKey()).with(user(asha)))
 					.andReturn().getResponse().getContentAsString();
 			for (String product : List.of("Milk", "Curd", "Bread")) {
-				assertThat(page.contains("<span>" + product + "</span>")).as(product + " in " + expected.getKey())
+				assertThat(page.contains(">" + product + "</span>")).as(product + " in " + expected.getKey())
 						.isEqualTo(product.equals(expected.getValue()));
 			}
 			assertThat(page).contains("<option value=\"" + expected.getKey() + "\" selected=\"selected\">",
@@ -394,10 +424,14 @@ class ReturnClaimControllerTest extends TwoShopTest {
 
 	private ResultActions edit(long batch, long supplier, String quantity, String cost, LocalDate expiry)
 			throws Exception {
-		return mvc.perform(post("/batches/{id}", batch).with(user(asha)).with(csrf())
+		return mvc.perform(editRequest(batch, supplier, quantity, cost, expiry, batchRow(batch).get("version")));
+	}
+
+	private MockHttpServletRequestBuilder editRequest(long batch, long supplier, String quantity, String cost,
+			LocalDate expiry, Object version) {
+		return post("/batches/{id}", batch).with(user(asha)).with(csrf())
 				.param("supplierId", "" + supplier).param("productName", "Milk").param("quantity", quantity)
-				.param("unitCost", cost).param("expiryDate", expiry.toString())
-				.param("version", "" + batchRow(batch).get("version")));
+				.param("unitCost", cost).param("expiryDate", expiry.toString()).param("version", "" + version);
 	}
 
 	private void dispose(long batch) throws Exception {

@@ -1,26 +1,30 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Mark as paid', ~{::main})}">
 <body>
-<main class="container py-5" style="max-width: 32rem">
-	<h1 class="h3 mb-3">Mark as paid</h1>
-	<dl class="row">
-		<dt class="col-5">Product</dt><dd class="col-7" th:text="${claim.productName}"></dd>
-		<dt class="col-5">Supplier</dt><dd class="col-7" th:text="${claim.supplierName}"></dd>
-		<dt class="col-5">Quantity</dt><dd class="col-7" th:text="${claim.quantity}"></dd>
-		<dt class="col-5">Claimed</dt><dd class="col-7" th:text="${claim.claimAmountText()}"></dd>
-	</dl>
-	<form method="post" th:object="${form}" th:action="@{/claims/{id}/pay(id=${claim.id})}">
-		<div class="alert alert-danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
-		<div class="mb-3">
-			<label class="form-label" for="receivedAmount">Amount received (₹)</label>
-			<input class="form-control" type="number" th:field="*{receivedAmount}" th:errorclass="is-invalid"
-				min="0.01" th:max="${claim.claimAmount}" step="0.01" required>
-			<div class="invalid-feedback" th:errors="*{receivedAmount}"></div>
-			<div class="form-text">This is final and cannot be changed later.</div>
-		</div>
-		<button class="btn btn-success" type="submit">Mark as paid</button>
-		<a class="btn btn-link" th:href="@{/claims}">Cancel</a>
-	</form>
+<main class="container form-page">
+	<h1 class="rise">Mark as paid</h1>
+	<section class="panel rise" style="--i: 1">
+		<dl class="facts">
+			<div><dt>Product</dt><dd class="product" th:text="${claim.productName}"></dd></div>
+			<div><dt>Supplier</dt><dd th:text="${claim.supplierName}"></dd></div>
+			<div><dt>Quantity</dt><dd th:text="${claim.quantity}"></dd></div>
+			<div><dt>Claimed</dt><dd th:text="${claim.claimAmountText()}"></dd></div>
+		</dl>
+		<form method="post" th:object="${form}" th:action="@{/claims/{id}/pay(id=${claim.id})}">
+			<div class="alert alert-danger" role="alert" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+			<div>
+				<label class="form-label" for="receivedAmount">Amount received (₹)</label>
+				<input class="form-control" type="number" th:field="*{receivedAmount}" th:errorclass="is-invalid"
+					min="0.01" th:max="${claim.claimAmount}" step="0.01" required>
+				<div class="invalid-feedback" th:errors="*{receivedAmount}"></div>
+				<div class="form-text">This is final and cannot be changed later.</div>
+			</div>
+			<div class="actions">
+				<button class="btn btn-success" type="submit">Mark as paid</button>
+				<a class="btn btn-outline-secondary" th:href="@{/claims}">Cancel</a>
+			</div>
+		</form>
+	</section>
 </main>
 </body>
 </html>

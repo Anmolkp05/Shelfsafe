@@ -6,8 +6,9 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
+import com.shelfsafe.dto.ActionItemView;
 import com.shelfsafe.dto.DashboardView;
-import com.shelfsafe.dto.UrgentBatchView;
+import com.shelfsafe.dto.TimelinePart;
 import com.shelfsafe.entity.ClaimStatus;
 import com.shelfsafe.entity.StockBatch;
 import com.shelfsafe.repository.ReturnClaimRepository;
@@ -34,18 +35,28 @@ public class DashboardService {
 	@Transactional(readOnly = true)
 	public DashboardView get(Long shopId) {
 		LocalDate today = LocalDate.now(clock);
-		List<StockBatch> atRisk = batches.findAtRisk(shopId, today);
-		BigDecimal stockAtRisk = atRisk.stream().map(StockBatch::totalCost).reduce(BigDecimal.ZERO, BigDecimal::add);
+		List<StockBatch> onShelf = batches.findOnShelf(shopId);
+		List<StockBatch> needingAction = onShelf.stream().filter(batch -> batch.needsAction(today)).toList();
+		// Expired stock also needs action, but its money is already lost, not at risk.
+		BigDecimal stockAtRisk = needingAction.stream()
+				.filter(batch -> !batch.isExpired(today))
+				.map(StockBatch::totalCost)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
 		BigDecimal recovered = claims.sumReceived(shopId).orElse(BigDecimal.ZERO);
 		BigDecimal claimedOnPaid = claims.sumClaimed(shopId, ClaimStatus.PAID).orElse(BigDecimal.ZERO);
-		List<UrgentBatchView> urgent = atRisk.stream()
-				.map(batch -> UrgentBatchView.of(batch, today))
-				.sorted(Comparator.comparing(UrgentBatchView::deadline).thenComparing(item -> item.batch().id()))
-				.toList();
 		return new DashboardView(batches.existsByShopId(shopId), stockAtRisk,
+				claims.countByShopIdAndStatus(shopId, ClaimStatus.PENDING),
 				claims.sumClaimed(shopId, ClaimStatus.PENDING).orElse(BigDecimal.ZERO), recovered,
 				batches.sumExpiredOrDisposed(shopId, today).orElse(BigDecimal.ZERO),
-				claimedOnPaid.subtract(recovered), urgent);
+				claimedOnPaid.subtract(recovered), inDateOrder(needingAction, today),
+				TimelinePart.split(inDateOrder(onShelf, today), today));
+	}
+
+	private static List<ActionItemView> inDateOrder(List<StockBatch> stock, LocalDate today) {
+		return stock.stream()
+				.map(batch -> ActionItemView.of(batch, today))
+				.sorted(Comparator.comparing(ActionItemView::deadline).thenComparing(item -> item.batch().id()))
+				.toList();
 	}
 
 }

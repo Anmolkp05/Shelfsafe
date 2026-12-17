@@ -295,6 +295,93 @@ class StockBatchControllerTest extends TwoShopTest {
 	}
 
 	@Test
+	void stockOnTheShelfComesFirstByNextDeadlineAndEmptyBatchesLast() throws Exception {
+		long noReturns = insertSupplier(asha, "Other Foods", null);
+		empty(addBatch(asha, ashaSupplier, "Empty, expires soon", 2));
+		addBatch(asha, noReturns, "Expires on day 25", 25);
+		addBatch(asha, ashaSupplier, "Return by day 20", 30); // expires later, but its deadline is earlier
+		addBatch(asha, ashaSupplier, "Return missed, expires on day 9", 9);
+		addBatch(asha, ashaSupplier, "Expired", -1);
+		empty(addBatch(asha, ashaSupplier, "Empty, expires later", 90));
+
+		assertThat(stockPage("", "")).containsSubsequence(">Expired</span>", ">Return missed, expires on day 9</span>",
+				">Return by day 20</span>", ">Expires on day 25</span>", ">Empty, expires soon</span>",
+				">Empty, expires later</span>");
+	}
+
+	@Test
+	void emptyBatchSaysNoneLeftAndHasItsOwnFilter() throws Exception {
+		addBatch(asha, ashaSupplier, "Milk", 60);
+		addBatch(asha, ashaSupplier, "Curd", -1);
+		empty(addBatch(asha, ashaSupplier, "Bread", 60));
+
+		assertThat(stockPage("status", "IN_STOCK")).contains(">Milk</span>", ">Curd</span>")
+				.doesNotContain(">Bread</span>", "\">None left</span>");
+		assertThat(stockPage("status", "NONE_LEFT")).contains(">Bread</span>", "\">None left</span>",
+				"<option value=\"NONE_LEFT\" selected=\"selected\">").doesNotContain("\">OK</span>");
+		assertFilter("status", "NONE_LEFT", "Bread");
+		assertFilter("status", "OK", "Milk");
+	}
+
+	@Test
+	void claimReturnStandsOutOnlyWhenAReturnIsDue() throws Exception {
+		long due = addBatch(asha, ashaSupplier, "Due", 12);
+		long later = addBatch(asha, ashaSupplier, "Later", 60);
+
+		assertThat(stockPage("", "")).contains(
+				"<a class=\"btn btn-sm btn-success\" href=\"/batches/" + due + "/claims/new\">",
+				"<a class=\"btn btn-sm btn-outline-success\" href=\"/batches/" + later + "/claims/new\">");
+	}
+
+	// ---- Restock ----
+
+	@Test
+	void restockFillsInTheOldDetailsAndCreatesANewBatch() throws Exception {
+		long old = addBatch(asha, ashaSupplier, "Milk", 60);
+		long inStock = addBatch(asha, ashaSupplier, "Curd", 60);
+		empty(old);
+		Map<String, Object> before = row(old);
+		assertThat(stockPage("", "")).contains("/batches/new?restock=" + old + "\"")
+				.doesNotContain("restock=" + inStock + "\"");
+
+		String page = restockPage(asha, old).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(page).contains("<h1 class=\"rise\">Add batch</h1>", "name=\"productName\" value=\"Milk\"",
+				"<option value=\"" + ashaSupplier + "\" selected=\"selected\">", "name=\"unitCost\" value=\"10.50\"",
+				"action=\"/batches\"");
+		assertThat(page).containsPattern("name=\"quantity\" value=\"\"").containsPattern("name=\"expiryDate\" value=\"\"");
+
+		save(asha, "/batches", ashaSupplier, "Milk", "8", TODAY.plusDays(90), "").andExpect(redirectedUrl("/batches"));
+
+		assertThat(count(jdbc, "stock_batches")).isEqualTo(3);
+		assertThat(row(old)).isEqualTo(before);
+	}
+
+	@Test
+	void restockLeavesAnInactiveSupplierEmpty() throws Exception {
+		long old = addBatch(asha, ashaSupplier, "Milk", 60);
+		empty(old);
+		deactivate(ashaSupplier);
+		long other = insertSupplier(asha, "Other Foods", null);
+
+		String page = restockPage(asha, old).andReturn().getResponse().getContentAsString();
+
+		assertThat(page).contains("value=\"Milk\"", "Its supplier is inactive", "<option value=\"" + other + "\">")
+				.doesNotContain("Asha Dairy", "selected=\"selected\"");
+	}
+
+	@Test
+	void anotherShopsBatchCannotBeRestocked() throws Exception {
+		long raviBatch = addBatch(ravi, raviSupplier, "Rusk", 60);
+		empty(raviBatch);
+
+		restockPage(asha, raviBatch).andExpect(status().isNotFound());
+		restockPage(asha, 999_999_999).andExpect(status().isNotFound());
+
+		// The owner can open it, so the 404 above is about the shop and not a broken page.
+		restockPage(ravi, raviBatch).andExpect(status().isOk()).andExpect(content().string(containsString("Rusk")));
+	}
+
+	@Test
 	void chosenFiltersStaySelectedAfterLoading() throws Exception {
 		mvc.perform(get("/batches").param("status", "RETURN_DUE").param("supplierId", "" + ashaSupplier)
 				.param("product", "mil").with(user(asha)))
@@ -327,8 +414,23 @@ class StockBatchControllerTest extends TwoShopTest {
 		String page = mvc.perform(get("/batches").param(name, value).with(user(asha)))
 				.andReturn().getResponse().getContentAsString();
 		for (String product : new String[] { "Milk", "Curd", "Bread" }) {
-			assertThat(page.contains("<td>" + product + "</td>")).as(product).isEqualTo(product.equals(onlyProduct));
+			assertThat(page.contains(">" + product + "</span>")).as(product).isEqualTo(product.equals(onlyProduct));
 		}
+	}
+
+	private String stockPage(String filter, String value) throws Exception {
+		var request = get("/batches").with(user(asha));
+		return mvc.perform(filter.isEmpty() ? request : request.param(filter, value))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+	}
+
+	private ResultActions restockPage(LoggedInUser owner, long batch) throws Exception {
+		return mvc.perform(get("/batches/new").param("restock", "" + batch).with(user(owner)));
+	}
+
+	private void empty(long batch) {
+		jdbc.update("UPDATE stock_batches SET quantity = 0, near_expiry = FALSE, return_due = FALSE, "
+				+ "return_missed = FALSE WHERE id = ?", batch);
 	}
 
 	private void assertFlags(long batch, boolean near, boolean due, boolean missed) {

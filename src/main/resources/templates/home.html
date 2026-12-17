@@ -1,9 +1,191 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Home', ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+	th:replace="~{layout :: layout('Home', ~{::main})}">
 <body>
-<main class="container py-5">
-	<h1 class="h2">Stop losing money on expired stock</h1>
-	<p class="lead">ShelfSafe tells you what is about to expire and what you can still return to your supplier.</p>
+<main>
+	<section class="hero">
+		<div class="container hero-grid">
+			<div class="rise">
+				<p class="eyebrow">Made for kirana, medical and other small Indian shops</p>
+				<h1>Stop losing money to <span>expired stock</span> and missed returns.</h1>
+				<p class="lead">ShelfSafe shows what is about to expire and what you can still return, so you can act in time.</p>
+				<div class="actions" sec:authorize="!isAuthenticated()">
+					<a class="btn btn-success btn-lg" th:href="@{/register}">Register your shop
+						<svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
+					<a class="btn btn-outline-secondary btn-lg" th:href="@{/login}">Log in</a>
+				</div>
+				<div class="actions" sec:authorize="isAuthenticated()">
+					<a class="btn btn-success btn-lg" th:href="@{/dashboard}">Open dashboard
+						<svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
+				</div>
+				<ul class="ticks">
+					<li><svg class="icon" aria-hidden="true"><use href="#icon-tick"></use></svg>Works on phone and computer</li>
+					<li><svg class="icon" aria-hidden="true"><use href="#icon-tick"></use></svg>No billing software needed</li>
+					<li><svg class="icon" aria-hidden="true"><use href="#icon-tick"></use></svg>Your data stays with your shop</li>
+				</ul>
+			</div>
+
+			<!--/* Made-up numbers that add up: 720 + 1,440 + 280 = 2,440. */-->
+			<figure class="preview rise" style="--i: 2">
+				<figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Example data</figcaption>
+				<div class="preview-body">
+					<dl>
+						<div><dt>₹ at risk</dt><dd class="text-risk">₹2,440</dd></div>
+						<div><dt>₹ recovered</dt><dd class="text-recovered">₹1,850</dd></div>
+						<div><dt>₹ lost</dt><dd class="text-lost">₹310</dd></div>
+					</dl>
+					<h2>Needs action</h2>
+					<ul>
+						<li><div><strong>Bread (8 packs)</strong><span class="sub">₹280 · Near expiry</span></div><span class="badge tone-red">Last day</span></li>
+						<li><div><strong>Glucose biscuits (24 packs)</strong><span class="sub">₹720 · Return due</span></div><span class="badge tone-red">2 days left</span></li>
+						<li><div><strong>Malt drink 500 g (6 jars)</strong><span class="sub">₹1,440 · Near expiry</span></div><span class="badge tone-amber">9 days left</span></li>
+					</ul>
+				</div>
+			</figure>
+		</div>
+	</section>
+
+	<section class="section section-alt">
+		<div class="container">
+			<div class="section-head">
+				<p class="kicker">The problem</p>
+				<h2>Two quiet ways a shop loses money</h2>
+				<p>With many products and many suppliers, the dates are easy to miss.</p>
+			</div>
+			<div class="grid-2">
+				<div class="card-box flat">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-lost"></use></svg></div>
+					<h3>Stock expires unnoticed</h3>
+					<p>A pack at the back of the shelf passes its date. You cannot sell it, so you lose what you paid for it.</p>
+				</div>
+				<div class="card-box flat">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg></div>
+					<h3>Return deadlines are missed</h3>
+					<p>If a supplier takes stock back only until 30 days before expiry, the date on the pack is already too late.</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" id="how-it-works">
+		<div class="container">
+			<div class="section-head">
+				<p class="kicker">How it works</p>
+				<h2>Three simple steps from shelf to money back</h2>
+				<p>Add a batch when it arrives. ShelfSafe works out the dates.</p>
+			</div>
+			<ol class="grid-3">
+				<li class="card-box">
+					<div class="tile strong" aria-hidden="true">1</div>
+					<h3>Add your stock</h3>
+					<p>Enter the product, quantity, cost and expiry date, and how many days before expiry the supplier takes returns.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile strong" aria-hidden="true">2</div>
+					<h3>See warnings in time</h3>
+					<p>Your dashboard marks stock 30 days before it expires, and 7 days before the last day to return it.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile strong" aria-hidden="true">3</div>
+					<h3>Claim your money back</h3>
+					<p>Record what you return and what the supplier pays. ShelfSafe adds up the rupees you recovered.</p>
+				</li>
+			</ol>
+		</div>
+	</section>
+
+	<section class="section section-alt" id="features">
+		<div class="container">
+			<div class="section-head">
+				<p class="kicker">Features</p>
+				<h2>Everything you need to act before the date</h2>
+				<p>One clear list, with the nearest deadline first.</p>
+			</div>
+			<ul class="grid-3">
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-risk"></use></svg></div>
+					<h3>Expiry warnings</h3>
+					<p>Clear labels on your dashboard for stock that is near expiry, due for return or already expired.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-return"></use></svg></div>
+					<h3>Return claims</h3>
+					<p>Track each claim until the supplier pays it in full, pays part of it or rejects it.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-rupee"></use></svg></div>
+					<h3>Money tracking</h3>
+					<p>See the rupees at risk, recovered and lost, worked out from your own stock and claims.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg></div>
+					<h3>30-day timeline</h3>
+					<p>See which products reach a deadline in the next 30 days, in four groups, and how many rupees are in each.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-stock"></use></svg></div>
+					<h3>Batch by batch</h3>
+					<p>Keep separate expiry dates when the same product arrives in two deliveries.</p>
+				</li>
+				<li class="card-box">
+					<div class="tile"><svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg></div>
+					<h3>Private data</h3>
+					<p>You log in with your own password, and other shops cannot see your stock, suppliers or claims.</p>
+				</li>
+			</ul>
+		</div>
+	</section>
+
+	<!--/* Follows the app's rules: 30 Jan minus 30 days is 31 Dec, and the warning starts 7 days before that. 750 - 700 = 50. */-->
+	<section class="section" id="example">
+		<div class="container">
+			<div class="section-head">
+				<p class="kicker">Example data</p>
+				<h2>What one return can be worth</h2>
+				<p>One batch of biscuits. 30 packs are still on the shelf.</p>
+			</div>
+			<div class="example">
+				<div class="card-box">
+					<h3>The batch</h3>
+					<dl>
+						<div><dt>Packs left</dt><dd>30</dd></div>
+						<div><dt>Cost of each pack</dt><dd>₹25</dd></div>
+						<div><dt>Value on the shelf</dt><dd>30 × ₹25 = ₹750</dd></div>
+						<div><dt>Expiry date</dt><dd>30 January</dd></div>
+						<div><dt>Supplier takes returns until</dt><dd>30 days before expiry</dd></div>
+						<div><dt>Last day to return</dt><dd>31 December</dd></div>
+					</dl>
+				</div>
+				<div class="grid-2">
+					<div class="card-box accent" style="--bar: var(--red-bar); --tone: var(--red)">
+						<h3>Deadline missed <span class="badge tone-red">Lost</span></h3>
+						<p class="total">₹750</p>
+						<p>Nobody checks the date in December. The packs expire on the shelf and cannot be returned.</p>
+					</div>
+					<div class="card-box accent" style="--bar: var(--green-bar); --tone: var(--green)">
+						<h3>With ShelfSafe <span class="badge tone-green">Recovered</span></h3>
+						<p class="total">₹700</p>
+						<p>Your dashboard shows “Return due” from 24 December. You return all 30 packs, and the supplier pays ₹700. You lose ₹50, not ₹750.</p>
+					</div>
+				</div>
+			</div>
+			<p class="fineprint">This is an example, not a promise. What you get back depends on your supplier.</p>
+		</div>
+	</section>
+
+	<div class="container" id="get-started">
+		<section class="cta">
+			<div>
+				<h2>Turn expiring stock into recovered money.</h2>
+				<p sec:authorize="!isAuthenticated()">Register your shop, add your first batch, and see its next deadline straight away.</p>
+				<p sec:authorize="isAuthenticated()">Your dashboard shows which products need action next.</p>
+			</div>
+			<a class="btn btn-lg btn-light-lime" sec:authorize="!isAuthenticated()" th:href="@{/register}">Register your shop
+				<svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
+			<a class="btn btn-lg btn-light-lime" sec:authorize="isAuthenticated()" th:href="@{/dashboard}">Open dashboard
+				<svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
+		</section>
+	</div>
 </main>
 </body>
 </html>

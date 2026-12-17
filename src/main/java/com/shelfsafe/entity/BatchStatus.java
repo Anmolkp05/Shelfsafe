@@ -2,12 +2,13 @@ package com.shelfsafe.entity;
 
 public enum BatchStatus {
 
-	EXPIRED("Expired", "text-bg-danger"),
-	RETURN_DUE("Return due", "text-bg-primary"),
-	RETURN_MISSED("Return missed", "text-bg-dark"),
-	NEAR_EXPIRY("Near expiry", "text-bg-warning"),
-	OK("OK", "text-bg-success"),
-	DISPOSED("Disposed", "text-bg-secondary");
+	EXPIRED("Expired", "status-expired"),
+	RETURN_DUE("Return due", "status-due"),
+	RETURN_MISSED("Return missed", "status-missed"),
+	NEAR_EXPIRY("Near expiry", "status-near"),
+	OK("OK", "status-ok"),
+	NONE_LEFT("None left", "status-none"),
+	DISPOSED("Disposed", "status-disposed");
 
 	private final String label;
 

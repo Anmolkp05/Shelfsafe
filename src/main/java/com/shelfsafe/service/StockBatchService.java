@@ -2,12 +2,13 @@ package com.shelfsafe.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
 import com.shelfsafe.dto.BatchForm;
 import com.shelfsafe.dto.BatchView;
-import com.shelfsafe.entity.BatchStatus;
+import com.shelfsafe.dto.StockFilter;
 import com.shelfsafe.entity.StockBatch;
 import com.shelfsafe.entity.Supplier;
 import com.shelfsafe.repository.ReturnClaimRepository;
@@ -36,13 +37,19 @@ public class StockBatchService {
 		this.clock = clock;
 	}
 
-	/** Disposed batches appear only when that status is chosen. Null filters match everything. */
+	/**
+	 * Stock on the shelf comes first, with the nearest next deadline at the top. Batches with nothing left come last.
+	 * Disposed batches appear only when that filter is chosen. Null filters match everything.
+	 */
 	@Transactional(readOnly = true)
-	public List<BatchView> list(Long shopId, BatchStatus status, Long supplierId, String product) {
+	public List<BatchView> list(Long shopId, StockFilter filter, Long supplierId, String product) {
 		LocalDate today = LocalDate.now(clock);
-		return batches.search(shopId, status == BatchStatus.DISPOSED, supplierId, product.strip()).stream()
+		return batches.search(shopId, filter == StockFilter.DISPOSED, supplierId, product.strip()).stream()
+				.sorted(Comparator.comparing((StockBatch batch) -> batch.getQuantity() == 0)
+						.thenComparing(batch -> batch.nextDeadline(today))
+						.thenComparing(StockBatch::getId))
 				.map(batch -> BatchView.of(batch, today))
-				.filter(batch -> status == null || batch.statuses().contains(status))
+				.filter(batch -> filter == null || filter.matches(batch))
 				.toList();
 	}
 
@@ -53,6 +60,18 @@ public class StockBatchService {
 				.filter(found -> !found.isDisposed())
 				.orElseThrow(NotFoundException::new);
 		return BatchView.of(batch, LocalDate.now(clock));
+	}
+
+	/**
+	 * The values for a new batch of the same product. Quantity and expiry date are for the shop to fill in.
+	 * An inactive supplier is left out, because a new batch cannot use it.
+	 */
+	@Transactional(readOnly = true)
+	public BatchForm restockForm(Long shopId, Long oldBatchId) {
+		StockBatch old = batches.findByIdAndShopId(oldBatchId, shopId).orElseThrow(NotFoundException::new);
+		Supplier supplier = old.getSupplier();
+		return new BatchForm(old.getProductName(), supplier.isActive() ? supplier.getId() : null, null,
+				old.getUnitCost(), null, null);
 	}
 
 	/** Once a batch has a claim, even a settled one, its supplier, expiry date and cost are locked. */

@@ -16,10 +16,14 @@ ShelfSafe keeps track of the dates, shows what needs attention first, and adds u
 - **Suppliers:** each has a return window in days before expiry, or takes no returns. Suppliers can be deactivated and
   reactivated.
 - **Stock batches:** product, supplier, quantity, cost and expiry date, with filters by product, supplier and status.
+  The nearest deadline comes first, and batches with none left come last.
+- **Restock:** opens Add batch with the product, supplier and cost of a finished batch filled in. The old batch does not
+  change.
 - **Warnings:** near expiry, return due, return missed and expired.
 - **Daily job:** updates the warnings at 6:00 AM India time, and when the app starts.
 - **Return claims:** pending, paid (in full or in part) or rejected.
-- **Dashboard:** ₹ at risk, ₹ recovered, ₹ lost, and urgent stock with the nearest deadline first.
+- **Dashboard:** ₹ at risk, ₹ recovered, ₹ lost, a 30-day timeline of deadlines, and the stock that needs action, with
+  the nearest deadline first.
 
 ### How the dates work
 
@@ -45,7 +49,8 @@ The return deadline is the expiry date minus the supplier's return window.
 - Java 25, Spring Boot 4.1.3, Maven wrapper
 - Spring MVC, Spring Security, Spring Data JPA, Bean Validation
 - MySQL 8.0, with Flyway for database changes
-- Thymeleaf, Bootstrap 5.3 and a small plain JavaScript file
+- Thymeleaf, Bootstrap 5.3, plain CSS and two small plain JavaScript files
+- The Figtree font, stored in the project under the SIL Open Font License
 - JUnit, Mockito, AssertJ and Spring's MockMvc for tests
 
 ## How to run it

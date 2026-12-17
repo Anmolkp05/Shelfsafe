@@ -5,29 +5,70 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title th:text="|${title} - ShelfSafe|">ShelfSafe</title>
+	<link rel="icon" type="image/svg+xml" th:href="@{/webjars/shelfsafe/icon.svg}">
+	<link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/webjars/shelfsafe/fonts/figtree-latin-wght-normal.woff2}">
 	<link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+	<link rel="stylesheet" th:href="@{/webjars/shelfsafe/app.css}">
 </head>
-<body class="bg-body-tertiary d-flex flex-column min-vh-100">
-	<nav class="navbar navbar-dark bg-success">
-		<div class="container">
-			<a class="navbar-brand fw-semibold" th:href="@{/}">ShelfSafe</a>
-			<div class="d-flex gap-2" sec:authorize="!isAuthenticated()">
-				<a class="btn btn-sm btn-outline-light" th:href="@{/login}">Log in</a>
-				<a class="btn btn-sm btn-light" th:href="@{/register}">Register</a>
-			</div>
-			<div class="d-flex flex-wrap align-items-center gap-3" sec:authorize="isAuthenticated()">
-				<a class="link-light" th:href="@{/dashboard}">Dashboard</a>
-				<a class="link-light" th:href="@{/batches}">Stock</a>
-				<a class="link-light" th:href="@{/claims}">Claims</a>
-				<a class="link-light" th:href="@{/suppliers}">Suppliers</a>
-				<form th:action="@{/logout}" method="post">
-					<button class="btn btn-sm btn-outline-light" type="submit">Log out</button>
-				</form>
-			</div>
+<!--/* Logged-in people see the app's links, except on the home page, where everyone sees the links to its parts. */-->
+<body th:with="loggedIn=${#authorization.expression('isAuthenticated()')}, inApp=${loggedIn and section != ''}"
+	th:classappend="${inApp} ? 'has-app-links'">
+	<svg th:replace="~{icons :: icons}"></svg>
+	<a class="skip-link" href="#content">Skip to main content</a>
+	<header class="topbar">
+		<div class="container topbar-inner">
+			<a class="brand" th:href="@{/}">
+				<img class="brand-mark" th:src="@{/webjars/shelfsafe/icon.svg}" alt="" width="34" height="34">
+				<span>ShelfSafe</span>
+			</a>
+			<th:block th:if="${inApp}">
+				<nav class="switch app-links" aria-label="Main">
+					<a th:href="@{/dashboard}" th:attr="aria-current=${section == 'dashboard' ? 'page' : null}"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"></use></svg>Dashboard</a>
+					<a th:href="@{/batches}" th:attr="aria-current=${section == 'batches' ? 'page' : null}"><svg class="icon" aria-hidden="true"><use href="#icon-stock"></use></svg>Stock</a>
+					<a th:href="@{/claims}" th:attr="aria-current=${section == 'claims' ? 'page' : null}"><svg class="icon" aria-hidden="true"><use href="#icon-return"></use></svg>Claims</a>
+					<a th:href="@{/suppliers}" th:attr="aria-current=${section == 'suppliers' ? 'page' : null}"><svg class="icon" aria-hidden="true"><use href="#icon-supplier"></use></svg>Suppliers</a>
+				</nav>
+				<div class="account">
+					<span class="account-shop" sec:authentication="principal.shopName">Shop name</span>
+					<form th:action="@{/logout}" method="post">
+						<button class="btn btn-sm btn-outline-secondary" type="submit">Log out</button>
+					</form>
+				</div>
+			</th:block>
+			<th:block th:unless="${inApp}">
+				<nav class="page-links" aria-label="Home page parts">
+					<a th:href="@{/#how-it-works}">How it works</a>
+					<a th:href="@{/#features}">Features</a>
+					<a th:href="@{/#get-started}">Get started</a>
+				</nav>
+				<nav class="switch" aria-label="Main" th:if="${loggedIn}">
+					<a th:href="@{/}" aria-current="page">Home</a>
+					<a th:href="@{/dashboard}">Dashboard</a>
+				</nav>
+				<nav class="switch" aria-label="Main" th:unless="${loggedIn}">
+					<a th:href="@{/login}" th:attr="aria-current=${section == 'login' ? 'page' : null}">Log in</a>
+					<a th:href="@{/register}" th:classappend="${section != 'login'} ? 'filled'"
+						th:attr="aria-current=${section == 'register' ? 'page' : null}">Register</a>
+				</nav>
+			</th:block>
 		</div>
-	</nav>
-	<main th:replace="${content}">Page content</main>
-	<footer class="container mt-auto py-3 text-body-secondary small">ShelfSafe</footer>
+	</header>
+	<div id="content" tabindex="-1">
+		<main th:replace="${content}">Page content</main>
+	</div>
+	<footer class="footer">
+		<div class="container footer-inner">
+			<p><strong>ShelfSafe</strong> · Expiry and supplier return tracking for small Indian shops.</p>
+			<nav aria-label="Footer" th:unless="${inApp}">
+				<a th:href="@{/#how-it-works}">How it works</a>
+				<a th:href="@{/#features}">Features</a>
+				<a th:href="@{/#example}">Example</a>
+				<a th:if="${loggedIn}" th:href="@{/dashboard}">Dashboard</a>
+				<a th:unless="${loggedIn}" th:href="@{/login}">Log in</a>
+				<a th:unless="${loggedIn}" th:href="@{/register}">Register your shop</a>
+			</nav>
+		</div>
+	</footer>
 	<script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
 </body>
 </html>

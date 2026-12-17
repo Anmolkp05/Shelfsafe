@@ -1,42 +1,45 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Suppliers', ~{::main})}">
 <body>
-<main class="container py-5">
-	<div class="d-flex justify-content-between align-items-center mb-3">
-		<h1 class="h3 mb-0">Suppliers</h1>
-		<a class="btn btn-success" th:href="@{/suppliers/new}">Add supplier</a>
+<main class="container page">
+	<div class="page-head rise">
+		<div>
+			<h1>Suppliers</h1>
+			<p>Who you buy from, and until when they take stock back.</p>
+		</div>
+		<a class="btn btn-success" th:href="@{/suppliers/new}">
+			<svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add supplier</a>
 	</div>
 	<div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
-	<p th:if="${#lists.isEmpty(suppliers)}">No suppliers yet. Add your first one.</p>
-	<div class="table-responsive" th:unless="${#lists.isEmpty(suppliers)}">
-		<table class="table align-middle">
+	<section class="panel rise" style="--i: 1" th:if="${#lists.isEmpty(suppliers)}"><p class="empty">No suppliers yet. Add your first one.</p></section>
+	<section class="panel table-panel rise" style="--i: 1" aria-label="Supplier list" th:unless="${#lists.isEmpty(suppliers)}">
+		<table class="data-table">
 			<thead>
-				<tr><th>Name</th><th>Phone</th><th>Returns accepted</th><th><span class="visually-hidden">Actions</span></th></tr>
+				<tr><th>Name</th><th>Phone</th><th>Returns accepted</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
 			</thead>
 			<tbody>
-				<tr th:each="supplier : ${suppliers}">
-					<td>
-						<span th:text="${supplier.name}"></span>
-						<span class="badge text-bg-secondary" th:unless="${supplier.active}">Inactive</span>
-					</td>
-					<td th:text="${supplier.phone} ?: '-'"></td>
-					<td th:text="${supplier.returnWindowText()}"></td>
-					<td>
-						<div class="d-flex gap-2 justify-content-end">
-							<a class="btn btn-sm btn-outline-secondary" th:href="@{/suppliers/{id}/edit(id=${supplier.id})}">Edit</a>
+				<tr th:each="supplier : ${suppliers}" th:classappend="${supplier.active} ? '' : 'muted'">
+					<td class="item"><strong th:text="${supplier.name}"></strong></td>
+					<td data-label="Phone" th:text="${supplier.phone} ?: '-'"></td>
+					<td data-label="Returns accepted" th:text="${supplier.returnWindowText()}"></td>
+					<td class="status"><span class="badge" th:classappend="${supplier.active} ? 'tone-green' : 'tone-neutral'"
+						th:text="${supplier.active} ? 'Active' : 'Inactive'"></span></td>
+					<td class="do">
+						<div class="row-actions">
+							<a class="btn btn-sm btn-outline-secondary" th:href="@{/suppliers/{id}/edit(id=${supplier.id})}">Edit<span class="visually-hidden" th:text="| ${supplier.name}|"></span></a>
 							<form method="post" th:if="${supplier.active}" th:action="@{/suppliers/{id}/deactivate(id=${supplier.id})}"
 								onsubmit="return confirm('Deactivate this supplier?')">
-								<button class="btn btn-sm btn-outline-danger" type="submit">Deactivate</button>
+								<button class="btn btn-sm btn-outline-danger" type="submit">Deactivate<span class="visually-hidden" th:text="| ${supplier.name}|"></span></button>
 							</form>
 							<form method="post" th:unless="${supplier.active}" th:action="@{/suppliers/{id}/reactivate(id=${supplier.id})}">
-								<button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
+								<button class="btn btn-sm btn-outline-success" type="submit">Reactivate<span class="visually-hidden" th:text="| ${supplier.name}|"></span></button>
 							</form>
 						</div>
 					</td>
 				</tr>
 			</tbody>
 		</table>
-	</div>
+	</section>
 </main>
 </body>
 </html>

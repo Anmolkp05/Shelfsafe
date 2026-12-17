@@ -1,79 +1,157 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Dashboard', ~{::main})}">
 <body>
-<main class="container py-5">
-	<h1 class="h3 mb-3" th:text="${shopName}">Shop name</h1>
-
-	<div class="card" th:unless="${dashboard.hasStock}">
-		<div class="card-body">
-			<h2 class="h5">No stock yet</h2>
-			<p>Add your stock, and ShelfSafe will show what is about to expire and what you can still return.</p>
-			<ol>
-				<li><a th:href="@{/suppliers/new}">Add a supplier</a> and the number of days before expiry they accept returns.</li>
-				<li><a th:href="@{/batches/new}">Add a batch</a> with its quantity, cost and expiry date.</li>
-			</ol>
+<main class="container page">
+	<div class="page-head rise">
+		<div>
+			<h1>Shop expiry dashboard</h1>
+			<p>What is about to expire, what you can still return, and your money.</p>
 		</div>
+		<a class="btn btn-success" th:if="${dashboard.hasStock}" th:href="@{/batches/new}">
+			<svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add batch
+		</a>
 	</div>
+	<div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
+	<div class="alert alert-danger" role="alert" th:if="${error}" th:text="${error}"></div>
+
+	<section class="panel rise" th:unless="${dashboard.hasStock}">
+		<h2 class="h4">No stock yet</h2>
+		<p>Add your stock, and ShelfSafe will show what is about to expire and what you can still return.</p>
+		<ol class="mb-0">
+			<li class="mb-2"><a th:href="@{/suppliers/new}">Add a supplier</a> and the number of days before expiry they accept returns.</li>
+			<li><a th:href="@{/batches/new}">Add a batch</a> with its quantity, cost and expiry date.</li>
+		</ol>
+	</section>
 
 	<th:block th:if="${dashboard.hasStock}">
-		<div class="row g-3 mb-4">
-			<div class="col-md-4">
-				<div class="card h-100"><div class="card-body">
-					<h2 class="h6 text-body-secondary">At risk</h2>
-					<p class="fs-2 fw-semibold mb-1" id="at-risk" th:text="${dashboard.rupees(dashboard.atRisk())}"></p>
-					<p class="small text-body-secondary mb-0"
-						th:text="|Stock ${dashboard.rupees(dashboard.stockAtRisk)} + pending claims ${dashboard.rupees(dashboard.pendingClaims)}|"></p>
-				</div></div>
-			</div>
-			<div class="col-md-4">
-				<div class="card h-100"><div class="card-body">
-					<h2 class="h6 text-body-secondary">Recovered</h2>
-					<p class="fs-2 fw-semibold mb-1" id="recovered" th:text="${dashboard.rupees(dashboard.recovered)}"></p>
-					<p class="small text-body-secondary mb-0">Received from paid claims</p>
-				</div></div>
-			</div>
-			<div class="col-md-4">
-				<div class="card h-100"><div class="card-body">
-					<h2 class="h6 text-body-secondary">Lost</h2>
-					<p class="fs-2 fw-semibold mb-1" id="lost" th:text="${dashboard.rupees(dashboard.lost())}"></p>
-					<p class="small text-body-secondary mb-0"
-						th:text="|Expired stock ${dashboard.rupees(dashboard.expiredStock)} + unpaid part of claims ${dashboard.rupees(dashboard.unpaidClaims)}|"></p>
-				</div></div>
-			</div>
+		<div class="money-cards">
+			<section class="panel money risk rise" style="--i: 1">
+				<div class="money-top">
+					<h2><svg class="icon" aria-hidden="true"><use href="#icon-risk"></use></svg>₹ at risk</h2>
+					<div class="badges">
+						<span class="badge tone-amber" th:text="${dashboard.atRiskCountText()}"></span>
+						<span class="badge tone-amber" id="pending-claims" th:text="${dashboard.pendingClaimCountText()}"></span>
+					</div>
+				</div>
+				<p class="money-amount" id="at-risk" th:text="${dashboard.rupees(dashboard.atRisk())}"></p>
+				<p class="money-note" th:text="|Stock ${dashboard.rupees(dashboard.stockAtRisk)} + pending claims ${dashboard.rupees(dashboard.pendingClaims)}|"></p>
+			</section>
+			<section class="panel money recovered rise" style="--i: 2">
+				<div class="money-top">
+					<h2><svg class="icon" aria-hidden="true"><use href="#icon-return"></use></svg>₹ recovered</h2>
+					<span class="badge tone-green">Paid claims</span>
+				</div>
+				<p class="money-amount" id="recovered" th:text="${dashboard.rupees(dashboard.recovered)}"></p>
+				<p class="money-note">Received back from your suppliers</p>
+			</section>
+			<section class="panel money lost rise" style="--i: 3">
+				<div class="money-top">
+					<h2><svg class="icon" aria-hidden="true"><use href="#icon-lost"></use></svg>₹ lost</h2>
+					<span class="badge" th:classappend="${dashboard.hasStockToDispose()} ? 'tone-red' : 'tone-neutral'" th:text="${dashboard.toDisposeText()}"></span>
+				</div>
+				<p class="money-amount" id="lost" th:text="${dashboard.rupees(dashboard.lost())}"></p>
+				<p class="money-note" th:text="|Expired stock ${dashboard.rupees(dashboard.expiredStock)} + unpaid part of claims ${dashboard.rupees(dashboard.unpaidClaims)}|"></p>
+			</section>
 		</div>
 
-		<h2 class="h5">Urgent stock</h2>
-		<p th:if="${#lists.isEmpty(dashboard.urgent)}">Nothing needs your attention today.</p>
-		<div class="table-responsive" th:unless="${#lists.isEmpty(dashboard.urgent)}">
-			<table class="table align-middle">
+		<section class="panel rise" style="--i: 4" aria-labelledby="timeline">
+			<div class="panel-head">
+				<div>
+					<h2 id="timeline">30-day timeline</h2>
+					<p>Each batch is counted once, on its next deadline: the last day to return it, or the day it expires.</p>
+				</div>
+				<span class="badge tone-neutral" th:text="|Total: ${dashboard.rupees(dashboard.timelineTotal())}|"></span>
+			</div>
+			<!--/* A real list, so a screen reader reads every product, date, status and amount. The bars only repeat the amounts. */-->
+			<ol class="timeline">
+				<li class="window" th:each="part : ${dashboard.timeline}" th:classappend="${#strings.toLowerCase(part.window.name())}"
+					th:with="from=${#temporals.format(part.from, 'd MMM')}, to=${#temporals.format(part.to, 'd MMM')}">
+					<div class="window-top">
+						<h3 th:text="${part.window.title}"></h3>
+						<span class="badge" th:classappend="${part.window.badgeClass}" th:text="${part.window.label}"></span>
+					</div>
+					<div class="window-dates" th:text="|${from} to ${to}|"></div>
+					<p class="window-amount" th:text="${dashboard.rupees(part.value)}"></p>
+					<div class="bar" aria-hidden="true"><span th:style="|width: ${part.percentOfTotal}%|"></span></div>
+					<p class="window-foot" th:text="${part.footText()}"></p>
+					<ul class="deadlines" th:unless="${#lists.isEmpty(part.items)}">
+						<li th:each="item, row : ${part.items}" th:if="${row.index < 4}" th:insert="~{::deadline}"></li>
+					</ul>
+					<details th:if="${#lists.size(part.items) > 4}">
+						<summary th:text="|Show ${#lists.size(part.items) - 4} more|"></summary>
+						<ul class="deadlines">
+							<li th:each="item, row : ${part.items}" th:if="${row.index >= 4}" th:insert="~{::deadline}"></li>
+						</ul>
+					</details>
+				</li>
+			</ol>
+			<p class="panel-note">This total can differ from ₹ at risk: it includes stock with no warning yet, but not pending claims or later deadlines.</p>
+		</section>
+
+		<section class="panel rise" style="--i: 5" aria-labelledby="needs-action">
+			<div class="panel-head">
+				<div>
+					<h2 id="needs-action">Needs action</h2>
+					<p th:unless="${#lists.isEmpty(dashboard.needsAction)}"><span id="action-count" role="status" th:text="${dashboard.countText()}"></span>, nearest deadline first</p>
+				</div>
+				<!--/* Filtering needs JavaScript, so the buttons stay hidden without it. */-->
+				<div class="filters" role="group" aria-label="Show" hidden th:if="${#lists.size(dashboard.kinds()) > 1}">
+					<button type="button" data-kind="" aria-pressed="true">All</button>
+					<button type="button" th:each="kind : ${dashboard.kinds()}" data-kind="" th:data-kind="${kind.name()}" aria-pressed="false"
+						th:text="|${kind.label} (${dashboard.count(kind)})|"></button>
+				</div>
+			</div>
+			<p class="empty" th:if="${#lists.isEmpty(dashboard.needsAction)}">
+				<svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Nothing needs your attention today.
+			</p>
+			<table class="action-table" th:unless="${#lists.isEmpty(dashboard.needsAction)}">
 				<thead>
-					<tr>
-						<th>Next deadline</th><th>Product</th><th>Supplier</th><th class="text-end">Quantity</th>
-						<th class="text-end">Total cost</th><th>Status</th><th><span class="visually-hidden">Actions</span></th>
-					</tr>
+					<tr><th>Product</th><th>Supplier</th><th>Time left</th><th>Value</th><th>Deadline</th><th>Action</th></tr>
 				</thead>
 				<tbody>
-					<tr th:each="item : ${dashboard.urgent}">
-						<td>
-							<span class="text-nowrap" th:text="${#temporals.format(item.deadline, 'dd MMM yyyy')}"></span>
-							<div class="small text-body-secondary" th:text="${item.deadlineText()}"></div>
+					<tr th:each="item : ${dashboard.needsAction}" th:data-kind="${item.kind().name()}">
+						<td class="item">
+							<span class="product" th:text="${item.batch.productName}"></span>
+							<span class="sub" th:text="|${item.batch.quantity} left · Expiry ${#temporals.format(item.batch.expiryDate, 'dd MMM yyyy')}|"></span>
 						</td>
-						<td th:text="${item.batch.productName}"></td>
-						<td th:text="${item.batch.supplierName}"></td>
-						<td class="text-end" th:text="${item.batch.quantity}"></td>
-						<td class="text-end" th:text="${item.batch.totalCostText()}"></td>
-						<td><span class="badge me-1" th:each="status : ${item.batch.statuses}" th:classappend="${status.badgeClass}" th:text="${status.label}"></span></td>
-						<td class="text-end">
-							<a class="btn btn-sm btn-outline-primary text-nowrap" th:if="${item.batch.claimable}"
-								th:href="@{/batches/{id}/claims/new(id=${item.batch.id})}">Claim return</a>
-							<a class="btn btn-sm btn-outline-secondary" th:unless="${item.batch.claimable}"
-								th:href="@{/batches/{id}/edit(id=${item.batch.id})}">Edit</a>
+						<td class="supplier" th:text="${item.batch.supplierName}"></td>
+						<td class="time"><span class="badge" th:classappend="${item.timeLeftClass()}" th:text="${item.timeLeftText()}"></span></td>
+						<td class="value" th:text="${item.batch.totalCostText()}"></td>
+						<td class="deadline">
+							<span th:text="${item.deadlineText()}"></span>
+							<span class="sub" th:text="${#strings.listJoin(item.batch.statuses.![label], ' · ')}"></span>
+						</td>
+						<td class="do">
+							<a class="btn btn-sm text-nowrap" th:if="${item.batch.claimable}"
+								th:classappend="${item.batch.returnDue()} ? 'btn-success' : 'btn-outline-success'"
+								th:href="@{/batches/{id}/claims/new(id=${item.batch.id})}">
+								<svg class="icon" aria-hidden="true"><use href="#icon-return"></use></svg>Claim return<span class="visually-hidden" th:text="| of ${item.batch.productName}|"></span></a>
+							<form method="post" th:if="${item.batch.expired}" th:action="@{/batches/{id}/dispose(id=${item.batch.id})}"
+								onsubmit="return confirm('Mark this batch as disposed? This cannot be undone.')">
+								<input type="hidden" name="from" value="dashboard">
+								<button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">
+									<svg class="icon" aria-hidden="true"><use href="#icon-bin"></use></svg>Mark as disposed<span class="visually-hidden" th:text="|: ${item.batch.productName}|"></span></button>
+							</form>
+							<a class="btn btn-sm btn-outline-secondary" th:unless="${item.batch.claimable or item.batch.expired}"
+								th:href="@{/batches/{id}/edit(id=${item.batch.id})}">
+								<svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit<span class="visually-hidden" th:text="| ${item.batch.productName}|"></span></a>
 						</td>
 					</tr>
 				</tbody>
 			</table>
-		</div>
+		</section>
+		<script th:src="@{/js/needs-action.js}"></script>
 	</th:block>
 </main>
+
+<!--/* One product in the timeline. The date's colour matches its status, which is also written in words. */-->
+<th:block th:fragment="deadline">
+	<span class="badge" th:classappend="${item.batch.statuses[0].badgeClass}" th:text="${item.dayText()}"></span>
+	<div>
+		<span class="product" th:text="${item.batch.productName}"></span>
+		<span class="sub" th:text="${item.batch.claimable ? 'Last day to return' : 'Expires'}"></span>
+		<span class="sub" th:text="|${item.batch.totalCostText()} · ${item.batch.statuses[0].label}|"></span>
+	</div>
+</th:block>
 </body>
 </html>

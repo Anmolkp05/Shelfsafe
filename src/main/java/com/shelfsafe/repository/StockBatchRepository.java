@@ -22,7 +22,6 @@ public interface StockBatchRepository extends Repository<StockBatch, Long> {
 			and ((:disposed = true and b.disposedOn is not null) or (:disposed = false and b.disposedOn is null))
 			and (:supplierId is null or s.id = :supplierId)
 			and locate(:product, b.productName) > 0
-			order by b.expiryDate, b.id
 			""")
 	List<StockBatch> search(Long shopId, boolean disposed, Long supplierId, String product);
 
@@ -39,13 +38,12 @@ public interface StockBatchRepository extends Repository<StockBatch, Long> {
 
 	boolean existsByShopId(Long shopId);
 
-	/** Unexpired stock with at least one warning. A batch appears once, even with two warnings. */
+	/** Everything still on the shelf, expired or not. The dashboard works out which deadlines matter. */
 	@Query("""
 			select b from StockBatch b join fetch b.supplier
-			where b.shopId = :shopId and b.disposedOn is null and b.expiryDate >= :today
-			and (b.nearExpiry = true or b.returnDue = true or b.returnMissed = true)
+			where b.shopId = :shopId and b.disposedOn is null and b.quantity > 0
 			""")
-	List<StockBatch> findAtRisk(Long shopId, LocalDate today);
+	List<StockBatch> findOnShelf(Long shopId);
 
 	/** Empty when there is none. Each batch is added once: disposed stock has also expired. */
 	@Query("""

@@ -3,6 +3,7 @@ package com.shelfsafe.entity;
 import static com.shelfsafe.entity.BatchStatus.DISPOSED;
 import static com.shelfsafe.entity.BatchStatus.EXPIRED;
 import static com.shelfsafe.entity.BatchStatus.NEAR_EXPIRY;
+import static com.shelfsafe.entity.BatchStatus.NONE_LEFT;
 import static com.shelfsafe.entity.BatchStatus.OK;
 import static com.shelfsafe.entity.BatchStatus.RETURN_DUE;
 import static com.shelfsafe.entity.BatchStatus.RETURN_MISSED;
@@ -29,8 +30,10 @@ class StockBatchTest {
 	}
 
 	@Test
-	void noWarningWhenNothingIsLeft() {
-		assertThat(batch(9, 0, 10).statuses(TODAY)).containsExactly(OK);
+	void saysNoneLeftInsteadOfAWarningOrOk() {
+		for (int daysUntilExpiry : new int[] { 60, 9, -1 }) {
+			assertThat(batch(daysUntilExpiry, 0, 10).statuses(TODAY)).containsExactly(NONE_LEFT);
+		}
 	}
 
 	@Test

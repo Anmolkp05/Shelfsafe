@@ -19,6 +19,10 @@ public record BatchView(Long id, String productName, Long supplierId, String sup
 				batch.isDisposed(), batch.isClaimable(today), batch.getVersion());
 	}
 
+	public boolean returnDue() {
+		return statuses.contains(BatchStatus.RETURN_DUE);
+	}
+
 	public String unitCostText() {
 		return Rupees.format(unitCost);
 	}

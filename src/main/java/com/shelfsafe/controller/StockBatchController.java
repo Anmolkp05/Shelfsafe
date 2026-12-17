@@ -6,8 +6,8 @@ import java.util.Objects;
 
 import com.shelfsafe.dto.BatchForm;
 import com.shelfsafe.dto.BatchView;
+import com.shelfsafe.dto.StockFilter;
 import com.shelfsafe.dto.SupplierView;
-import com.shelfsafe.entity.BatchStatus;
 import com.shelfsafe.security.LoggedInUser;
 import com.shelfsafe.service.RuleBrokenException;
 import com.shelfsafe.service.StockBatchService;
@@ -40,21 +40,25 @@ public class StockBatchController {
 	}
 
 	@GetMapping
-	String list(@AuthenticationPrincipal LoggedInUser user, @RequestParam(required = false) BatchStatus status,
+	String list(@AuthenticationPrincipal LoggedInUser user, @RequestParam(required = false) StockFilter status,
 			@RequestParam(required = false) Long supplierId, @RequestParam(defaultValue = "") String product,
 			Model model) {
 		model.addAttribute("batches", batchService.list(user.getShopId(), status, supplierId, product));
 		model.addAttribute("suppliers", supplierService.list(user.getShopId()));
-		model.addAttribute("statuses", BatchStatus.values());
+		model.addAttribute("statuses", StockFilter.values());
 		model.addAttribute("status", status);
 		model.addAttribute("supplierId", supplierId);
 		model.addAttribute("product", product);
 		return "batches/list";
 	}
 
+	/** "Restock" sends the ID of the old batch, to fill in the form. Saving always creates a new batch. */
 	@GetMapping("/new")
-	String newPage(@AuthenticationPrincipal LoggedInUser user, Model model) {
-		model.addAttribute("form", BatchForm.empty());
+	String newPage(@AuthenticationPrincipal LoggedInUser user, @RequestParam(required = false) Long restock,
+			Model model) {
+		BatchForm form = restock == null ? BatchForm.empty() : batchService.restockForm(user.getShopId(), restock);
+		model.addAttribute("form", form);
+		model.addAttribute("restocking", restock != null);
 		return formPage(user, null, model);
 	}
 
@@ -102,8 +106,10 @@ public class StockBatchController {
 		return formPage(user, batch, model);
 	}
 
+	/** Goes back to the page the button was on: the dashboard sends from=dashboard. */
 	@PostMapping("/{id}/dispose")
-	String dispose(@AuthenticationPrincipal LoggedInUser user, @PathVariable Long id, RedirectAttributes redirect) {
+	String dispose(@AuthenticationPrincipal LoggedInUser user, @PathVariable Long id,
+			@RequestParam(defaultValue = "") String from, RedirectAttributes redirect) {
 		try {
 			batchService.dispose(user.getShopId(), id);
 			redirect.addFlashAttribute("message", "Batch marked as disposed.");
@@ -111,7 +117,7 @@ public class StockBatchController {
 		catch (RuleBrokenException ex) {
 			redirect.addFlashAttribute("error", ex.getMessage());
 		}
-		return "redirect:/batches";
+		return from.equals("dashboard") ? "redirect:/dashboard" : "redirect:/batches";
 	}
 
 	/**

@@ -2,33 +2,37 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
 	th:replace="~{layout :: layout(${supplierId == null ? 'Add supplier' : 'Edit supplier'}, ~{::main})}">
 <body>
-<main class="container py-5" style="max-width: 32rem">
-	<h1 class="h3 mb-3" th:text="${supplierId == null ? 'Add supplier' : 'Edit supplier'}">Supplier</h1>
-	<form method="post" th:object="${form}"
-		th:action="${supplierId == null} ? @{/suppliers} : @{/suppliers/{id}(id=${supplierId})}">
-		<div class="mb-3">
-			<label class="form-label" for="name">Name</label>
-			<input class="form-control" type="text" th:field="*{name}" th:errorclass="is-invalid" maxlength="100" required>
-			<div class="invalid-feedback" th:errors="*{name}"></div>
-		</div>
-		<div class="mb-3">
-			<label class="form-label" for="phone">Phone (optional)</label>
-			<input class="form-control" type="tel" th:field="*{phone}" th:errorclass="is-invalid" maxlength="15">
-			<div class="invalid-feedback" th:errors="*{phone}"></div>
-		</div>
-		<div class="mb-3">
-			<label class="form-label" for="returnWindowDays">Return window (days before expiry)</label>
-			<input class="form-control" type="number" th:field="*{returnWindowDays}" th:errorclass="is-invalid"
-				min="0" max="365" step="1" aria-describedby="returnWindowHelp">
-			<div class="invalid-feedback" th:errors="*{returnWindowDays}"></div>
-			<div class="form-text" id="returnWindowHelp">
-				Example: 30 means stock must go back at least 30 days before it expires.
-				Leave empty if this supplier takes no returns.
+<main class="container form-page">
+	<h1 class="rise" th:text="${supplierId == null ? 'Add supplier' : 'Edit supplier'}">Supplier</h1>
+	<section class="panel rise" style="--i: 1">
+		<form method="post" th:object="${form}"
+			th:action="${supplierId == null} ? @{/suppliers} : @{/suppliers/{id}(id=${supplierId})}">
+			<div>
+				<label class="form-label" for="name">Name</label>
+				<input class="form-control" type="text" th:field="*{name}" th:errorclass="is-invalid" maxlength="100" required>
+				<div class="invalid-feedback" th:errors="*{name}"></div>
 			</div>
-		</div>
-		<button class="btn btn-success" type="submit">Save</button>
-		<a class="btn btn-link" th:href="@{/suppliers}">Cancel</a>
-	</form>
+			<div>
+				<label class="form-label" for="phone">Phone (optional)</label>
+				<input class="form-control" type="tel" th:field="*{phone}" th:errorclass="is-invalid" maxlength="15">
+				<div class="invalid-feedback" th:errors="*{phone}"></div>
+			</div>
+			<div>
+				<label class="form-label" for="returnWindowDays">Return window (days before expiry)</label>
+				<input class="form-control" type="number" th:field="*{returnWindowDays}" th:errorclass="is-invalid"
+					min="0" max="365" step="1" aria-describedby="returnWindowHelp">
+				<div class="invalid-feedback" th:errors="*{returnWindowDays}"></div>
+				<div class="form-text" id="returnWindowHelp">
+					Example: 30 means stock must go back at least 30 days before it expires.
+					Leave empty if this supplier takes no returns.
+				</div>
+			</div>
+			<div class="actions">
+				<button class="btn btn-success" type="submit">Save</button>
+				<a class="btn btn-outline-secondary" th:href="@{/suppliers}">Cancel</a>
+			</div>
+		</form>
+	</section>
 </main>
 </body>
 </html>

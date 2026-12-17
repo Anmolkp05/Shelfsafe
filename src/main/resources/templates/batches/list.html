@@ -1,20 +1,24 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Stock', ~{::main})}">
 <body>
-<main class="container py-5">
-	<div class="d-flex justify-content-between align-items-center mb-3">
-		<h1 class="h3 mb-0">Stock</h1>
-		<a class="btn btn-success" th:href="@{/batches/new}">Add batch</a>
+<main class="container page">
+	<div class="page-head rise">
+		<div>
+			<h1>Stock</h1>
+			<p>Nearest deadline first. Batches with none left are at the bottom.</p>
+		</div>
+		<a class="btn btn-success" th:href="@{/batches/new}">
+			<svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add batch</a>
 	</div>
 	<div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
 	<div class="alert alert-danger" role="alert" th:if="${error}" th:text="${error}"></div>
-	<form class="row g-2 mb-3" method="get" th:action="@{/batches}" data-auto-filter autocomplete="off">
-		<div class="col-sm">
+	<form class="panel filter-panel rise" style="--i: 1" method="get" th:action="@{/batches}" data-auto-filter autocomplete="off">
+		<div>
 			<label class="form-label" for="product">Product</label>
 			<input class="form-control" type="search" id="product" name="product" th:value="${product}"
 				placeholder="Type and press Enter">
 		</div>
-		<div class="col-sm">
+		<div>
 			<label class="form-label" for="supplierId">Supplier</label>
 			<select class="form-select" id="supplierId" name="supplierId">
 				<option value="">All suppliers</option>
@@ -22,7 +26,7 @@
 					th:selected="${supplier.id == supplierId}"></option>
 			</select>
 		</div>
-		<div class="col-sm">
+		<div>
 			<label class="form-label" for="status">Status</label>
 			<select class="form-select" id="status" name="status">
 				<option value="">All except disposed</option>
@@ -30,47 +34,52 @@
 					th:selected="${choice == status}"></option>
 			</select>
 		</div>
-		<div class="col-sm-auto d-flex align-items-end gap-2">
+		<div class="actions">
 			<noscript><button class="btn btn-outline-success" type="submit">Filter</button></noscript>
-			<a class="btn btn-link" th:href="@{/batches}">Clear</a>
+			<a class="btn btn-outline-secondary" th:href="@{/batches}">Clear</a>
 		</div>
 	</form>
-	<p th:if="${#lists.isEmpty(batches)}">No stock found.</p>
-	<div class="table-responsive" th:unless="${#lists.isEmpty(batches)}">
-		<table class="table align-middle">
+	<section class="panel rise" style="--i: 2" th:if="${#lists.isEmpty(batches)}"><p class="empty">No stock found.</p></section>
+	<section class="panel table-panel rise" style="--i: 2" aria-label="Stock list" th:unless="${#lists.isEmpty(batches)}">
+		<table class="data-table">
 			<thead>
 				<tr>
-					<th>Product</th><th>Supplier</th><th class="text-end">Quantity</th><th class="text-end">Cost each</th>
-					<th class="text-end">Total cost</th><th>Expiry date</th><th>Return by</th><th>Status</th>
+					<th>Product</th><th class="num">Quantity</th><th class="num">Cost each</th><th class="num">Total cost</th>
+					<th class="date">Expiry date</th><th class="date">Return by</th><th>Status</th>
 					<th><span class="visually-hidden">Actions</span></th>
 				</tr>
 			</thead>
 			<tbody>
-				<tr th:each="batch : ${batches}">
-					<td th:text="${batch.productName}"></td>
-					<td th:text="${batch.supplierName}"></td>
-					<td class="text-end" th:text="${batch.quantity}"></td>
-					<td class="text-end" th:text="${batch.unitCostText()}"></td>
-					<td class="text-end" th:text="${batch.totalCostText()}"></td>
-					<td class="text-nowrap" th:text="${#temporals.format(batch.expiryDate, 'dd MMM yyyy')}"></td>
-					<td class="text-nowrap"
+				<tr th:each="batch : ${batches}" th:classappend="${batch.quantity == 0} ? 'muted'">
+					<td class="item">
+						<span class="product" th:text="${batch.productName}"></span>
+						<span class="sub" th:text="${batch.supplierName}"></span>
+					</td>
+					<td class="num" data-label="Quantity" th:text="${batch.quantity}"></td>
+					<td class="num" data-label="Cost each" th:text="${batch.unitCostText()}"></td>
+					<td class="num total" data-label="Total cost" th:text="${batch.totalCostText()}"></td>
+					<td class="date" data-label="Expiry date" th:text="${#temporals.format(batch.expiryDate, 'dd MMM yyyy')}"></td>
+					<td class="date" data-label="Return by"
 						th:text="${batch.returnDeadline == null ? 'No returns' : #temporals.format(batch.returnDeadline, 'dd MMM yyyy')}"></td>
-					<td><span class="badge me-1" th:each="item : ${batch.statuses}" th:classappend="${item.badgeClass}" th:text="${item.label}"></span></td>
-					<td>
-						<div class="d-flex gap-2 justify-content-end" th:unless="${batch.disposed}">
-							<a class="btn btn-sm btn-outline-primary text-nowrap" th:if="${batch.claimable}"
-								th:href="@{/batches/{id}/claims/new(id=${batch.id})}">Claim return</a>
-							<a class="btn btn-sm btn-outline-secondary" th:href="@{/batches/{id}/edit(id=${batch.id})}">Edit</a>
+					<td class="status"><div class="badges"><span class="badge" th:each="item : ${batch.statuses}" th:classappend="${item.badgeClass}" th:text="${item.label}"></span></div></td>
+					<td class="do">
+						<div class="row-actions" th:unless="${batch.disposed}">
+							<a class="btn btn-sm" th:if="${batch.claimable}"
+								th:classappend="${batch.returnDue()} ? 'btn-success' : 'btn-outline-success'"
+								th:href="@{/batches/{id}/claims/new(id=${batch.id})}">Claim return<span class="visually-hidden" th:text="| of ${batch.productName}|"></span></a>
+							<a class="btn btn-sm btn-outline-success" th:if="${batch.quantity == 0}"
+								th:href="@{/batches/new(restock=${batch.id})}">Restock<span class="visually-hidden" th:text="| ${batch.productName}|"></span></a>
+							<a class="btn btn-sm btn-outline-secondary" th:href="@{/batches/{id}/edit(id=${batch.id})}">Edit<span class="visually-hidden" th:text="| ${batch.productName}|"></span></a>
 							<form method="post" th:if="${batch.expired}" th:action="@{/batches/{id}/dispose(id=${batch.id})}"
 								onsubmit="return confirm('Mark this batch as disposed? This cannot be undone.')">
-								<button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">Mark as disposed</button>
+								<button class="btn btn-sm btn-outline-danger" type="submit">Mark as disposed<span class="visually-hidden" th:text="|: ${batch.productName}|"></span></button>
 							</form>
 						</div>
 					</td>
 				</tr>
 			</tbody>
 		</table>
-	</div>
+	</section>
 	<script th:src="@{/js/auto-filter.js}"></script>
 </main>
 </body>
