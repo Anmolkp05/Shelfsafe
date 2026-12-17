@@ -3,6 +3,7 @@ package com.shelfsafe.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shelfsafe.config.SecurityConfig;
@@ -29,8 +30,8 @@ class HomeControllerTest {
 	}
 
 	@Test
-	void otherPagesAreBlockedWithoutLogin() throws Exception {
-		mvc.perform(get("/dashboard")).andExpect(status().isForbidden());
+	void unlistedPagesAskForLogin() throws Exception {
+		mvc.perform(get("/some-new-page")).andExpect(redirectedUrl("/login"));
 	}
 
 }
