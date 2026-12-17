@@ -1,0 +1,117 @@
+# ShelfSafe
+
+A web app that helps small Indian shops lose less money on expired stock and missed supplier returns.
+
+## The problem
+
+Many suppliers take back unsold stock, but only if it is returned a set number of days before it expires. A small shop
+with many products and suppliers can easily miss that date. The stock then expires on the shelf, and the shop loses
+the money.
+
+ShelfSafe keeps track of the dates, shows what needs attention first, and adds up the money at risk, recovered and lost.
+
+## Features
+
+- **Shop accounts:** register a shop and log in. Each shop sees only its own data.
+- **Suppliers:** each has a return window in days before expiry, or takes no returns. Suppliers can be deactivated and
+  reactivated.
+- **Stock batches:** product, supplier, quantity, cost and expiry date, with filters by product, supplier and status.
+- **Warnings:** near expiry, return due, return missed and expired.
+- **Daily job:** updates the warnings at 6:00 AM India time, and when the app starts.
+- **Return claims:** pending, paid (in full or in part) or rejected.
+- **Dashboard:** ₹ at risk, ₹ recovered, ₹ lost, and urgent stock with the nearest deadline first.
+
+### How the dates work
+
+| Status | When |
+|---|---|
+| Near expiry | From 30 days before the expiry date until that date |
+| Return due | From 7 days before the return deadline until the deadline |
+| Return missed | From the day after the return deadline until the expiry date |
+| Expired | From the day after the expiry date |
+
+The return deadline is the expiry date minus the supplier's return window.
+
+### How the money is counted
+
+| Total | What it includes |
+|---|---|
+| At risk | Unexpired stock with a warning, plus pending claims |
+| Recovered | Money received from paid claims |
+| Lost | Expired stock, including disposed stock, plus the unpaid part of paid claims |
+
+## Tech used
+
+- Java 25, Spring Boot 4.1.3, Maven wrapper
+- Spring MVC, Spring Security, Spring Data JPA, Bean Validation
+- MySQL 8.0, with Flyway for database changes
+- Thymeleaf, Bootstrap 5.3 and a small plain JavaScript file
+- JUnit, Mockito, AssertJ and Spring's MockMvc for tests
+
+## How to run it
+
+The commands are for Windows PowerShell, where the app was built and tested. You need Java 25 and MySQL 8.0 running on
+`localhost:3306`.
+
+**1. Create the databases and user.** Run this in MySQL as an administrator, with your own password:
+
+```sql
+CREATE DATABASE shelfsafe CHARACTER SET utf8mb4;
+CREATE DATABASE shelfsafe_test CHARACTER SET utf8mb4;
+CREATE USER 'shelfsafe_app'@'localhost' IDENTIFIED BY '<your password>';
+GRANT ALL PRIVILEGES ON shelfsafe.* TO 'shelfsafe_app'@'localhost';
+GRANT ALL PRIVILEGES ON shelfsafe_test.* TO 'shelfsafe_app'@'localhost';
+```
+
+**2. Save the password** in a Windows environment variable named `SHELFSAFE_DB_PASSWORD`. Search Windows for "Edit
+environment variables for your account", then open a new terminal.
+
+**3. Start the app** from the project folder:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Open http://localhost:8080 and register a shop. Flyway creates the tables the first time the app starts.
+
+## How to run the tests
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Many tests use a real MySQL database, so MySQL must be running and the password variable must be set. The tests **delete
+everything** in `shelfsafe_test`, so never keep real data there. They stop before connecting if they are pointed at any
+other database.
+
+The tests cover the date rules on the day before, the day of and the day after each deadline, access between two shops,
+claims made at the same moment, and dashboard totals worked out by hand.
+
+## Main design decisions
+
+- **Shop access:** the shop ID comes only from the logged-in user. Every web page search for suppliers, stock or claims
+  includes it, and another shop's record gives a 404. The database also refuses to link one shop's batch to another
+  shop's supplier, or a claim to another shop's batch.
+- **One query for all shops:** only the daily job reads every shop's stock. Its repository is not public, so web code
+  cannot use it.
+- **Claims at the same moment:** the batch row is locked while a claim is saved, so two claims can never take more than
+  the stock.
+- **Fixed claim amounts:** the amount is saved when the claim is created, and the batch's supplier, expiry date and cost
+  are then locked.
+- **Dates and money:** `LocalDate` for dates and `BigDecimal` for money. "Today" is always today in India, and tests use
+  a fixed clock.
+- **Safe daily job:** running it twice gives the same result, and one failing batch does not stop the others.
+- **Passwords:** user passwords are hashed with BCrypt. The database password is read from an environment variable and is
+  not stored in the code.
+
+## Known limits
+
+- Each shop has one login. There is no password reset or email check.
+- Login attempts are not limited, and HTTPS is not set up. Fix both before putting the app on the internet.
+- Sales are not recorded. You lower the quantity yourself as items sell.
+- There are no email, SMS or WhatsApp reminders. You have to open the app to see warnings.
+- The 30-day and 7-day warning periods are the same for every shop.
+- The app must be running at 6:00 AM for the daily job. If it was off, the job runs when the app next starts.
+- The app is meant to run as one copy. With several copies, each would run the daily job.
+- Lists are not split into pages, so a shop with a very large amount of stock would see long pages.
+- GST and other taxes are not calculated.

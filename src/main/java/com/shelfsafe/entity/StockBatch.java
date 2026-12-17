@@ -107,6 +107,11 @@ public class StockBatch {
 		return !isDisposed() && quantity > 0 && deadline != null && !today.isAfter(deadline);
 	}
 
+	/** The next date that matters: the return deadline while a claim is possible, otherwise the expiry date. */
+	public LocalDate nextDeadline(LocalDate today) {
+		return isClaimable(today) ? returnDeadline() : expiryDate;
+	}
+
 	/** Quantity and cost stay as they are, because the loss must still be counted. */
 	public void dispose(LocalDate today) {
 		this.disposedOn = today;

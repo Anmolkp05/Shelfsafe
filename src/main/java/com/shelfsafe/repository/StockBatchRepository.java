@@ -1,5 +1,7 @@
 package com.shelfsafe.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,6 +36,23 @@ public interface StockBatchRepository extends Repository<StockBatch, Long> {
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	List<StockBatch> findByShopIdAndSupplierIdAndDisposedOnIsNull(Long shopId, Long supplierId);
+
+	boolean existsByShopId(Long shopId);
+
+	/** Unexpired stock with at least one warning. A batch appears once, even with two warnings. */
+	@Query("""
+			select b from StockBatch b join fetch b.supplier
+			where b.shopId = :shopId and b.disposedOn is null and b.expiryDate >= :today
+			and (b.nearExpiry = true or b.returnDue = true or b.returnMissed = true)
+			""")
+	List<StockBatch> findAtRisk(Long shopId, LocalDate today);
+
+	/** Empty when there is none. Each batch is added once: disposed stock has also expired. */
+	@Query("""
+			select sum(b.unitCost * b.quantity) from StockBatch b
+			where b.shopId = :shopId and (b.disposedOn is not null or b.expiryDate < :today)
+			""")
+	Optional<BigDecimal> sumExpiredOrDisposed(Long shopId, LocalDate today);
 
 	StockBatch save(StockBatch batch);
 

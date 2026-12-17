@@ -1,5 +1,6 @@
 package com.shelfsafe.repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +32,14 @@ public interface ReturnClaimRepository extends Repository<ReturnClaim, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from ReturnClaim c where c.id = :id and c.shopId = :shopId")
 	Optional<ReturnClaim> findForUpdate(Long id, Long shopId);
+
+	/** Empty when there are no claims with this status. */
+	@Query("select sum(c.claimAmount) from ReturnClaim c where c.shopId = :shopId and c.status = :status")
+	Optional<BigDecimal> sumClaimed(Long shopId, ClaimStatus status);
+
+	/** Only paid claims have a received amount. Empty when there are none. */
+	@Query("select sum(c.receivedAmount) from ReturnClaim c where c.shopId = :shopId")
+	Optional<BigDecimal> sumReceived(Long shopId);
 
 	boolean existsByBatchIdAndShopId(Long batchId, Long shopId);
 

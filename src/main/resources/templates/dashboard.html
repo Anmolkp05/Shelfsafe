@@ -1,10 +1,79 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-	th:replace="~{layout :: layout('Dashboard', ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout('Dashboard', ~{::main})}">
 <body>
 <main class="container py-5">
-	<h1 class="h3" sec:authentication="principal.shopName">Shop name</h1>
-	<p>Welcome, <span sec:authentication="principal.fullName">owner</span>. Your stock summary will appear here.</p>
+	<h1 class="h3 mb-3" th:text="${shopName}">Shop name</h1>
+
+	<div class="card" th:unless="${dashboard.hasStock}">
+		<div class="card-body">
+			<h2 class="h5">No stock yet</h2>
+			<p>Add your stock, and ShelfSafe will show what is about to expire and what you can still return.</p>
+			<ol>
+				<li><a th:href="@{/suppliers/new}">Add a supplier</a> and the number of days before expiry they accept returns.</li>
+				<li><a th:href="@{/batches/new}">Add a batch</a> with its quantity, cost and expiry date.</li>
+			</ol>
+		</div>
+	</div>
+
+	<th:block th:if="${dashboard.hasStock}">
+		<div class="row g-3 mb-4">
+			<div class="col-md-4">
+				<div class="card h-100"><div class="card-body">
+					<h2 class="h6 text-body-secondary">At risk</h2>
+					<p class="fs-2 fw-semibold mb-1" id="at-risk" th:text="${dashboard.rupees(dashboard.atRisk())}"></p>
+					<p class="small text-body-secondary mb-0"
+						th:text="|Stock ${dashboard.rupees(dashboard.stockAtRisk)} + pending claims ${dashboard.rupees(dashboard.pendingClaims)}|"></p>
+				</div></div>
+			</div>
+			<div class="col-md-4">
+				<div class="card h-100"><div class="card-body">
+					<h2 class="h6 text-body-secondary">Recovered</h2>
+					<p class="fs-2 fw-semibold mb-1" id="recovered" th:text="${dashboard.rupees(dashboard.recovered)}"></p>
+					<p class="small text-body-secondary mb-0">Received from paid claims</p>
+				</div></div>
+			</div>
+			<div class="col-md-4">
+				<div class="card h-100"><div class="card-body">
+					<h2 class="h6 text-body-secondary">Lost</h2>
+					<p class="fs-2 fw-semibold mb-1" id="lost" th:text="${dashboard.rupees(dashboard.lost())}"></p>
+					<p class="small text-body-secondary mb-0"
+						th:text="|Expired stock ${dashboard.rupees(dashboard.expiredStock)} + unpaid part of claims ${dashboard.rupees(dashboard.unpaidClaims)}|"></p>
+				</div></div>
+			</div>
+		</div>
+
+		<h2 class="h5">Urgent stock</h2>
+		<p th:if="${#lists.isEmpty(dashboard.urgent)}">Nothing needs your attention today.</p>
+		<div class="table-responsive" th:unless="${#lists.isEmpty(dashboard.urgent)}">
+			<table class="table align-middle">
+				<thead>
+					<tr>
+						<th>Next deadline</th><th>Product</th><th>Supplier</th><th class="text-end">Quantity</th>
+						<th class="text-end">Total cost</th><th>Status</th><th><span class="visually-hidden">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="item : ${dashboard.urgent}">
+						<td>
+							<span class="text-nowrap" th:text="${#temporals.format(item.deadline, 'dd MMM yyyy')}"></span>
+							<div class="small text-body-secondary" th:text="${item.deadlineText()}"></div>
+						</td>
+						<td th:text="${item.batch.productName}"></td>
+						<td th:text="${item.batch.supplierName}"></td>
+						<td class="text-end" th:text="${item.batch.quantity}"></td>
+						<td class="text-end" th:text="${item.batch.totalCostText()}"></td>
+						<td><span class="badge me-1" th:each="status : ${item.batch.statuses}" th:classappend="${status.badgeClass}" th:text="${status.label}"></span></td>
+						<td class="text-end">
+							<a class="btn btn-sm btn-outline-primary text-nowrap" th:if="${item.batch.claimable}"
+								th:href="@{/batches/{id}/claims/new(id=${item.batch.id})}">Claim return</a>
+							<a class="btn btn-sm btn-outline-secondary" th:unless="${item.batch.claimable}"
+								th:href="@{/batches/{id}/edit(id=${item.batch.id})}">Edit</a>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</th:block>
 </main>
 </body>
 </html>
